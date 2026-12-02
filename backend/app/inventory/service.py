@@ -29,7 +29,17 @@ from app.inventory.models import (
     StockReservation,
     Warehouse,
 )
-from app.inventory.schemas import ExpiringBatchItem, LowStockVariantItem
+from app.inventory.schemas import (
+    ExpiringBatchItem,
+    InventoryBatchOption,
+    InventoryBatchOptionListResponse,
+    InventoryBalanceItem,
+    InventoryBalanceListResponse,
+    LowStockVariantItem,
+    StockMovementItem,
+    StockMovementListResponse,
+    WarehouseRead,
+)
 
 # Canonical reason categories allowed for manual inventory adjustments
 VALID_ADJUSTMENT_REASONS: frozenset[str] = frozenset(
@@ -701,6 +711,161 @@ def receive_stock(
     except Exception:
         db.rollback()
         raise
+
+
+def list_warehouses(db: Session, include_inactive: bool = False) -> list[WarehouseRead]:
+    """Return named warehouse records for authenticated inventory workflows."""
+    stmt = select(Warehouse)
+    if not include_inactive:
+        stmt = stmt.where(Warehouse.is_active.is_(True))
+    stmt = stmt.order_by(Warehouse.code.asc())
+    return [WarehouseRead.model_validate(item) for item in db.scalars(stmt).all()]
+
+
+def list_inventory_balances(
+    db: Session,
+    *,
+    warehouse_id: uuid.UUID | None = None,
+    batch_id: uuid.UUID | None = None,
+    variant_id: uuid.UUID | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> InventoryBalanceListResponse:
+    """Return paginated balance rows joined with warehouse, batch and product labels."""
+    filters = []
+    if warehouse_id is not None:
+        filters.append(InventoryBalance.warehouse_id == warehouse_id)
+    if batch_id is not None:
+        filters.append(InventoryBalance.batch_id == batch_id)
+    if variant_id is not None:
+        filters.append(ProductionBatch.variant_id == variant_id)
+
+    joins = (
+        InventoryBalance.__table__
+        .join(ProductionBatch.__table__, InventoryBalance.batch_id == ProductionBatch.id)
+        .join(Warehouse.__table__, InventoryBalance.warehouse_id == Warehouse.id)
+        .join(ProductVariant.__table__, ProductionBatch.variant_id == ProductVariant.id)
+        .join(Product.__table__, ProductVariant.product_id == Product.id)
+    )
+    total = db.scalar(
+        select(func.count(InventoryBalance.id)).select_from(joins).where(*filters)
+    ) or 0
+    stmt = (
+        select(
+            InventoryBalance.id.label("balance_id"),
+            InventoryBalance.warehouse_id,
+            Warehouse.code.label("warehouse_code"),
+            Warehouse.name.label("warehouse_name"),
+            Warehouse.is_active.label("warehouse_is_active"),
+            InventoryBalance.batch_id,
+            ProductionBatch.batch_code,
+            ProductionBatch.status.label("batch_status"),
+            ProductionBatch.expiry_date,
+            ProductionBatch.variant_id,
+            ProductVariant.sku,
+            Product.name.label("product_name"),
+            InventoryBalance.on_hand,
+            InventoryBalance.reserved,
+            (InventoryBalance.on_hand - InventoryBalance.reserved).label("available"),
+        )
+        .select_from(joins)
+        .where(*filters)
+        .order_by(
+            Warehouse.code.asc(),
+            ProductionBatch.expiry_date.asc(),
+            ProductionBatch.batch_code.asc(),
+            InventoryBalance.id.asc(),
+        )
+        .limit(limit)
+        .offset(offset)
+    )
+    items = [
+        InventoryBalanceItem(**dict(row._mapping))
+        for row in db.execute(stmt).all()
+    ]
+    return InventoryBalanceListResponse(total=total, limit=limit, offset=offset, items=items)
+
+
+def list_inventory_adjustment_options(
+    db: Session, *, limit: int = 50, offset: int = 0
+) -> InventoryBatchOptionListResponse:
+    """Return production-batch choices without exposing raw internal ORM records."""
+    joins = (
+        ProductionBatch.__table__
+        .join(ProductVariant.__table__, ProductionBatch.variant_id == ProductVariant.id)
+        .join(Product.__table__, ProductVariant.product_id == Product.id)
+    )
+    total = db.scalar(select(func.count(ProductionBatch.id)).select_from(joins)) or 0
+    stmt = (
+        select(
+            ProductionBatch.id.label("batch_id"),
+            ProductionBatch.batch_code,
+            ProductionBatch.status.label("batch_status"),
+            ProductionBatch.expiry_date,
+            ProductVariant.id.label("variant_id"),
+            ProductVariant.sku,
+            Product.name.label("product_name"),
+        )
+        .select_from(joins)
+        .order_by(ProductionBatch.created_at.desc(), ProductionBatch.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    items = [
+        InventoryBatchOption(**dict(row._mapping))
+        for row in db.execute(stmt).all()
+    ]
+    return InventoryBatchOptionListResponse(total=total, limit=limit, offset=offset, items=items)
+
+
+def list_stock_movements(
+    db: Session,
+    *,
+    warehouse_id: uuid.UUID | None = None,
+    batch_id: uuid.UUID | None = None,
+    movement_type: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> StockMovementListResponse:
+    """Return a newest-first, paginated view of the append-only stock ledger."""
+    filters = []
+    if warehouse_id is not None:
+        filters.append(StockMovement.warehouse_id == warehouse_id)
+    if batch_id is not None:
+        filters.append(StockMovement.batch_id == batch_id)
+    if movement_type is not None:
+        filters.append(StockMovement.movement_type == movement_type)
+
+    joins = (
+        StockMovement.__table__
+        .join(Warehouse.__table__, StockMovement.warehouse_id == Warehouse.id)
+        .join(ProductionBatch.__table__, StockMovement.batch_id == ProductionBatch.id)
+    )
+    total = db.scalar(select(func.count(StockMovement.id)).select_from(joins).where(*filters)) or 0
+    stmt = (
+        select(
+            StockMovement.id,
+            StockMovement.warehouse_id,
+            Warehouse.code.label("warehouse_code"),
+            Warehouse.name.label("warehouse_name"),
+            StockMovement.batch_id,
+            ProductionBatch.batch_code,
+            StockMovement.movement_type,
+            StockMovement.quantity,
+            StockMovement.reference_type,
+            StockMovement.reference_id,
+            StockMovement.reason_category,
+            StockMovement.notes,
+            StockMovement.created_at,
+        )
+        .select_from(joins)
+        .where(*filters)
+        .order_by(StockMovement.created_at.desc(), StockMovement.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    items = [StockMovementItem(**dict(row._mapping)) for row in db.execute(stmt).all()]
+    return StockMovementListResponse(total=total, limit=limit, offset=offset, items=items)
 
 
 def get_expiry_alerts(

@@ -1,7 +1,7 @@
 # Yashoda SpiceChain — Enterprise Spice ERP & AI Platform
 **Sponsor:** Yashoda Masale, Satara, Maharashtra  
 **Domain:** Supply Chain Operations, Quality Traceability, Applied AI & Cloud Architecture  
-**Version:** 1.0.0 (Production Ready) | **Test Suite:** 444 Tests (100% Passing)
+**Version:** 1.0.0 | **Status:** Final-year project; core backend workflows and frontend screens are implemented. See [the current verification report](docs/TESTING_REPORT.md) for checks and outstanding environment limitations.
 
 ---
 
@@ -28,7 +28,7 @@ Yashoda SpiceChain is an enterprise supply chain, quality traceability, and dema
 ## 2. Repository Layout
 
 ```text
-frontend/                  Next.js website and user interface (handled by frontend team)
+frontend/                  Next.js storefront and six-role operations workspace
 backend/                   FastAPI modular monolith application
   app/
     auth/                  Authentication, user provisioning, 6-role RBAC, JWT
@@ -99,11 +99,25 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 - Readiness Probe: `http://localhost:8000/api/v1/health/ready`
 - Telemetry & System Status: `http://localhost:8000/api/v1/health/detailed`
 
+### 3.4 Start the Frontend
+In another terminal, install the frontend packages and create a local environment file:
+```powershell
+cd frontend
+npm ci
+Copy-Item .env.example .env.local
+```
+Set `NEXT_PUBLIC_API_BASE_URL` in `frontend/.env.local` to the reachable API origin, including `/api/v1`. For local development, the supplied value is `http://localhost:8000/api/v1`.
+
+```powershell
+npm run dev
+```
+Open `http://localhost:3000`. Public store pages and the role-based workspace use the same API; backend authorization remains authoritative.
+
 ---
 
 ## 4. Automated Testing & Verification
 
-Run the full automated test suite (444 tests) from `backend/`:
+Run backend checks from `backend/` after installing its development requirements:
 ```bash
 cd backend
 
@@ -116,6 +130,15 @@ python -m ruff check .
 # 3. Execute full test suite
 python -m pytest -v
 ```
+
+Run the frontend checks from `frontend/`:
+```bash
+cd frontend
+npm run typecheck
+npm test
+npm run build
+```
+The current run status and the T-044 backend verification gap are tracked in [TESTING_REPORT.md](docs/TESTING_REPORT.md).
 
 ---
 

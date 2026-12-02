@@ -98,6 +98,19 @@ docker compose -f docker-compose.staging.yml exec api python scripts/check_migra
 docker compose -f docker-compose.staging.yml exec api python scripts/seed.py
 ```
 
+### 3.4 Build and Run the Frontend
+The supplied Docker Compose files run the API and supporting services; the Next.js frontend is a separate Node process. Build it in `frontend/` and set its public API base URL to the externally reachable API origin:
+```bash
+cd frontend
+npm ci
+export NEXT_PUBLIC_API_BASE_URL=https://api.staging.yashodamasale.com/api/v1
+npm run typecheck
+npm test
+npm run build
+npm run start
+```
+The frontend listens on port `3000` per `package.json`. Put it behind the approved HTTPS reverse proxy and set backend `CORS_ORIGINS` to the exact frontend origin. `NEXT_PUBLIC_API_BASE_URL` is browser-visible configuration; never place API keys or backend secrets in it. Local development uses `frontend/.env.local` copied from `.env.example`.
+
 ---
 
 ## 4. Health Checks & Monitoring Verification (T-091)
