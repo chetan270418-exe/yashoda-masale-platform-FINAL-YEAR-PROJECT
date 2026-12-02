@@ -10,6 +10,7 @@ Adheres to:
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -226,6 +227,41 @@ class OrderReturnRequest(BaseModel):
             }
         },
     )
+
+
+class OrderReturnDecisionRequest(BaseModel):
+    """Payload for warehouse/quality inspection decision on a returned order (Invariant B7)."""
+
+    decision: Literal["restock", "quarantine", "scrap"] = Field(
+        ...,
+        description="Inspection outcome: only 'restock' restores sellable inventory.",
+    )
+    warehouse_id: uuid.UUID = Field(..., description="Target warehouse UUID")
+    batch_id: uuid.UUID = Field(..., description="Target production batch UUID")
+    quantity: Decimal = Field(
+        ...,
+        gt=Decimal("0"),
+        le=Decimal("10000"),
+        decimal_places=3,
+        description="Inspected return quantity",
+    )
+    notes: str | None = Field(None, max_length=500, description="Inspection remarks")
+
+
+class OrderReturnDecisionResponse(BaseModel):
+    """Outcome of a warehouse/quality return inspection decision."""
+
+    model_config = ConfigDict(ser_json_decimal="string")
+
+    order_id: uuid.UUID
+    decision: str
+    warehouse_id: uuid.UUID
+    batch_id: uuid.UUID
+    quantity: Decimal
+    restocked: bool
+    new_on_hand: Decimal | None = None
+    new_available: Decimal | None = None
+    notes: str | None = None
 
 
 class StockReservationRead(BaseModel):

@@ -1,10 +1,11 @@
 """Pydantic schemas for AI endpoints."""
 
 import uuid
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ChatRequest(BaseModel):
@@ -75,6 +76,79 @@ class ReorderRecommendationItem(BaseModel):
     reorder_point: float
     reorder_needed: bool
     recommended_order_quantity: float
+    forecast_source: str = "seasonal_naive"
+
+
+class BatchExpiryRiskItem(BaseModel):
+    batch_code: str
+    variant_id: uuid.UUID
+    sku: str
+    product_name: str
+    warehouse_id: uuid.UUID
+    warehouse_name: str
+    expiry_date: date
+    days_until_expiry: int
+    available_stock: float
+    monthly_forecast: float
+    forecast_source: str
+    projected_consumption_until_expiry: float
+    estimated_unsold_quantity: float
+    risk_level: str
+    suggested_action: str
+
+
+class BatchExpiryRiskResponse(BaseModel):
+    total: int
+    items: list[BatchExpiryRiskItem] = Field(default_factory=list)
+
+
+class ForecastPointItem(BaseModel):
+    model_config = ConfigDict(ser_json_decimal="string")
+
+    period: str
+    actual_quantity: Decimal | None = None
+    is_train: bool | None = None
+    predictions: dict[str, Decimal] = Field(default_factory=dict)
+
+
+class VariantForecastSeriesResponse(BaseModel):
+    model_config = ConfigDict(ser_json_decimal="string")
+
+    variant_id: uuid.UUID
+    sku: str
+    product_name: str
+    is_synthetic: bool = True
+    data_source_note: str
+    recommended_model: str = "seasonal_naive"
+    series: list[ForecastPointItem] = Field(default_factory=list)
+
+
+class OrderDraftItemInput(BaseModel):
+    variant_id: uuid.UUID
+    quantity: Decimal = Field(..., gt=Decimal("0"), le=Decimal("10000"), decimal_places=3)
+
+
+class OrderDraftUpdateRequest(BaseModel):
+    items: list[OrderDraftItemInput] | None = Field(None, min_length=1, max_length=50)
+    notes: str | None = Field(None, max_length=1000)
+
+
+class OrderDraftRejectRequest(BaseModel):
+    reason: str | None = Field(None, max_length=500)
+
+
+class OrderDraftRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True, ser_json_decimal="string")
+
+    id: uuid.UUID
+    customer_id: uuid.UUID
+    items: list[dict[str, Any]] = Field(default_factory=list)
+    total_estimated: Decimal
+    status: str
+    created_by_ai: bool
+    notes: str | None = None
+    created_at: datetime
+    updated_at: datetime
 
 
 class ToolRunLogItem(BaseModel):

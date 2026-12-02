@@ -96,3 +96,10 @@ login_rate_limiter = RateLimiter(
     window_seconds=get_settings().login_rate_limit_window_seconds,
     name="login",
 )
+
+# Rate limiter for password reset endpoints
+password_reset_rate_limiter = RateLimiter(
+    max_requests=get_settings().login_rate_limit_max,
+    window_seconds=get_settings().login_rate_limit_window_seconds,
+    name="password_reset",
+)

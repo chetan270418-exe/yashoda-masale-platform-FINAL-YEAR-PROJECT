@@ -10,14 +10,14 @@ Implements:
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.audit.service import log_action
 from app.auth.models import User
@@ -301,13 +301,13 @@ def list_orders(
     offset: int = 0,
 ) -> list[Order]:
     """List orders with optional customer ownership and status filters."""
-    stmt = select(Order).options(joinedload(Order.items))
+    stmt = select(Order).options(selectinload(Order.items))
     if customer_id is not None:
         stmt = stmt.where(Order.customer_id == customer_id)
     if status is not None:
         stmt = stmt.where(Order.status == status.strip().lower())
     stmt = stmt.order_by(Order.created_at.desc()).limit(limit).offset(offset)
-    return list(db.scalars(stmt).unique().all())
+    return list(db.scalars(stmt).all())
 
 
 def update_order_status(
@@ -800,6 +800,188 @@ def return_order(
         db.flush()
     db.refresh(order)
     return order
+
+
+def process_return_decision(
+    db: Session,
+    order_id: uuid.UUID | str,
+    *,
+    decision: str,
+    warehouse_id: uuid.UUID | str,
+    batch_id: uuid.UUID | str,
+    quantity: Decimal | int | float,
+    notes: str | None = None,
+    actor_id: uuid.UUID | str | None = None,
+) -> dict[str, Any]:
+    """Record a warehouse/quality inspection decision on a returned order (Invariant B7).
+
+    - Only allowed when order.status == 'returned'.
+    - Only 'restock' increments sellable inventory (after verifying released & unexpired batch).
+    - 'quarantine' and 'scrap' record the audited decision without modifying sellable stock.
+    - Total inspected quantity per variant cannot exceed the variant's ordered quantity.
+    """
+    from app.audit.models import AuditLog
+    from app.inventory import service as inventory_service
+    from app.inventory.models import ProductionBatch, Warehouse
+
+    order_uuid = uuid.UUID(str(order_id))
+    wh_uuid = uuid.UUID(str(warehouse_id))
+    batch_uuid = uuid.UUID(str(batch_id))
+    actor_uuid = uuid.UUID(str(actor_id)) if actor_id else None
+    qty = Decimal(str(quantity)).quantize(Decimal("0.001"))
+
+    normalized_decision = (decision or "").strip().lower()
+    if normalized_decision not in ("restock", "quarantine", "scrap"):
+        raise AppError(
+            "INVALID_RETURN_DECISION",
+            "Decision must be one of: 'restock', 'quarantine', 'scrap'.",
+            400,
+        )
+    if qty <= Decimal("0"):
+        raise AppError("INVALID_QUANTITY", "Inspection quantity must be greater than zero.", 400)
+
+    order = (
+        db.scalars(
+            select(Order)
+            .options(joinedload(Order.items))
+            .where(Order.id == order_uuid)
+            .with_for_update(of=Order)
+        )
+        .unique()
+        .first()
+    )
+    if not order:
+        raise AppError("ORDER_NOT_FOUND", f"Order '{order_uuid}' was not found.", 404)
+
+    if order.status.strip().lower() != OrderStatus.RETURNED.value:
+        raise AppError(
+            code="ORDER_NOT_RETURNED",
+            message=(
+                f"Return inspection requires order status 'returned', "
+                f"but order '{order.order_number}' is '{order.status}'."
+            ),
+            status_code=400,
+        )
+
+    wh = db.scalar(select(Warehouse).where(Warehouse.id == wh_uuid))
+    if not wh:
+        raise AppError("WAREHOUSE_NOT_FOUND", f"Warehouse '{wh_uuid}' not found.", 404)
+    if not wh.is_active:
+        raise AppError("WAREHOUSE_INACTIVE", f"Warehouse '{wh_uuid}' is inactive.", 400)
+
+    batch = db.scalar(select(ProductionBatch).where(ProductionBatch.id == batch_uuid))
+    if not batch:
+        raise AppError("BATCH_NOT_FOUND", f"Production batch '{batch_uuid}' not found.", 404)
+
+    variant_ordered_qty = sum(
+        (Decimal(str(it.quantity)) for it in order.items if it.variant_id == batch.variant_id),
+        Decimal("0.000"),
+    )
+    if variant_ordered_qty <= Decimal("0"):
+        raise AppError(
+            code="VARIANT_NOT_IN_ORDER",
+            message=(
+                f"Batch '{batch.batch_code}' variant does not belong to order "
+                f"'{order.order_number}'."
+            ),
+            status_code=400,
+        )
+
+    prior_logs = db.scalars(
+        select(AuditLog).where(
+            AuditLog.entity == "orders",
+            AuditLog.entity_id == order.id,
+            AuditLog.action == "ORDER_RETURN_DECISION",
+        )
+    ).all()
+    already_decided = sum(
+        (
+            Decimal(str(row.after.get("quantity", "0")))
+            for row in prior_logs
+            if isinstance(row.after, dict) and row.after.get("variant_id") == str(batch.variant_id)
+        ),
+        Decimal("0.000"),
+    )
+    if already_decided + qty > variant_ordered_qty:
+        raise AppError(
+            code="RETURN_QUANTITY_EXCEEDED",
+            message=(
+                f"Cannot process {qty} units for variant '{batch.variant_id}': "
+                f"{already_decided} of {variant_ordered_qty} ordered units already inspected."
+            ),
+            status_code=400,
+        )
+
+    restocked = False
+    new_on_hand: Decimal | None = None
+    new_available: Decimal | None = None
+
+    if normalized_decision == "restock":
+        if batch.status != "released":
+            raise AppError(
+                code="BATCH_NOT_RELEASED",
+                message=(
+                    f"Cannot restock batch '{batch.batch_code}': status is "
+                    f"'{batch.status}', not 'released' (Invariant B1)."
+                ),
+                status_code=400,
+            )
+        if batch.expiry_date < date.today():
+            raise AppError(
+                code="BATCH_EXPIRED",
+                message=(
+                    f"Cannot restock expired batch '{batch.batch_code}' "
+                    f"(expired {batch.expiry_date}) (Invariant B2)."
+                ),
+                status_code=400,
+            )
+
+        balance = inventory_service.receive_stock(
+            db=db,
+            warehouse_id=wh.id,
+            batch_id=batch.id,
+            quantity=qty,
+            reference_id=str(order.id),
+            reference_type="return_inspection",
+            operation_key=f"return_restock:{order.id}:{batch.id}:{uuid.uuid4()}",
+            notes=notes or f"Restocked from returned order {order.order_number}",
+            actor_id=actor_uuid,
+            commit=False,
+        )
+        restocked = True
+        new_on_hand = balance.on_hand
+        new_available = balance.available
+
+    log_action(
+        db,
+        actor_id=actor_uuid,
+        action="ORDER_RETURN_DECISION",
+        entity="orders",
+        entity_id=order.id,
+        before={"status": order.status},
+        after={
+            "decision": normalized_decision,
+            "warehouse_id": str(wh.id),
+            "batch_id": str(batch.id),
+            "variant_id": str(batch.variant_id),
+            "quantity": str(qty),
+            "restocked": restocked,
+            "notes": notes,
+        },
+    )
+    db.commit()
+
+    return {
+        "order_id": order.id,
+        "decision": normalized_decision,
+        "warehouse_id": wh.id,
+        "batch_id": batch.id,
+        "quantity": qty,
+        "restocked": restocked,
+        "new_on_hand": new_on_hand,
+        "new_available": new_available,
+        "notes": notes,
+    }
 
 
 # -----------------------------------------------------------------------------

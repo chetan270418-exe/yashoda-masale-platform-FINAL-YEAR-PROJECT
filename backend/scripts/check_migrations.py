@@ -2,7 +2,7 @@
 
 The conftest builds the test schema from the ORM metadata, not from the
 migrations, so the migrations are never exercised by the test suite. This
-script checks that the chain 0001 -> 0008 applies cleanly, and that the tables
+script checks that the chain 0001 -> 0009 applies cleanly, and that the tables
 it creates are the ones the application expects.
 """
 
@@ -95,9 +95,18 @@ def main() -> int:
     legacy = [v for v in ("'hold'", "'recalled'") if v in ddl]
     print(f"  legacy values still present: {legacy if legacy else 'none'}")
 
+    # PostgreSQL alembic_version.version_num defaults to VARCHAR(32).
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    script_dir = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
+    too_long = [rev.revision for rev in script_dir.walk_revisions() if len(rev.revision) > 32]
+    if too_long:
+        print(f"REVISION ID TOO LONG FOR VARCHAR(32): {too_long}")
+
     conn.close()
     db_path.unlink(missing_ok=True)
-    return 0 if not missing else 1
+    return 0 if not missing and not too_long else 1
 
 
 if __name__ == "__main__":

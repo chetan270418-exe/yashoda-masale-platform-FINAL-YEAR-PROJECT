@@ -31,10 +31,10 @@ from app.inventory.models import (
 )
 from app.inventory.schemas import (
     ExpiringBatchItem,
-    InventoryBatchOption,
-    InventoryBatchOptionListResponse,
     InventoryBalanceItem,
     InventoryBalanceListResponse,
+    InventoryBatchOption,
+    InventoryBatchOptionListResponse,
     LowStockVariantItem,
     StockMovementItem,
     StockMovementListResponse,
@@ -635,8 +635,11 @@ def receive_stock(
     reference_id: str | None = None,
     notes: str | None = None,
     actor_id: uuid.UUID | str | None = None,
+    reference_type: str = "batch_receipt",
+    operation_key: str | None = None,
+    commit: bool = True,
 ) -> InventoryBalance:
-    """Receive newly produced or transferred batch stock into warehouse inventory (B5).
+    """Receive newly produced, transferred, or return-inspected stock into inventory (B5).
 
     Adds to balance.on_hand and logs StockMovement(movement_type='receipt').
     """
@@ -687,11 +690,11 @@ def receive_stock(
 
         if reference_id:
             ref_id = reference_id
-            op_key = f"receipt:{wh_uuid}:{ref_id}"
+            op_key = operation_key or f"receipt:{wh_uuid}:{ref_id}"
         else:
             receipt_uuid = uuid.uuid4()
             ref_id = str(receipt_uuid)
-            op_key = f"receipt:{wh_uuid}:{b_uuid}:{receipt_uuid}"
+            op_key = operation_key or f"receipt:{wh_uuid}:{b_uuid}:{receipt_uuid}"
 
         movement = StockMovement(
             warehouse_id=wh_uuid,
@@ -699,17 +702,21 @@ def receive_stock(
             balance_id=balance.id,
             movement_type="receipt",
             quantity=qty,
-            reference_type="batch_receipt",
+            reference_type=reference_type,
             reference_id=ref_id,
             operation_key=op_key,
             notes=notes,
             actor_id=actor_uuid,
         )
         db.add(movement)
-        db.commit()
+        if commit:
+            db.commit()
+        else:
+            db.flush()
         return balance
     except Exception:
-        db.rollback()
+        if commit:
+            db.rollback()
         raise
 
 
@@ -741,15 +748,16 @@ def list_inventory_balances(
         filters.append(ProductionBatch.variant_id == variant_id)
 
     joins = (
-        InventoryBalance.__table__
-        .join(ProductionBatch.__table__, InventoryBalance.batch_id == ProductionBatch.id)
+        InventoryBalance.__table__.join(
+            ProductionBatch.__table__, InventoryBalance.batch_id == ProductionBatch.id
+        )
         .join(Warehouse.__table__, InventoryBalance.warehouse_id == Warehouse.id)
         .join(ProductVariant.__table__, ProductionBatch.variant_id == ProductVariant.id)
         .join(Product.__table__, ProductVariant.product_id == Product.id)
     )
-    total = db.scalar(
-        select(func.count(InventoryBalance.id)).select_from(joins).where(*filters)
-    ) or 0
+    total = (
+        db.scalar(select(func.count(InventoryBalance.id)).select_from(joins).where(*filters)) or 0
+    )
     stmt = (
         select(
             InventoryBalance.id.label("balance_id"),
@@ -779,10 +787,7 @@ def list_inventory_balances(
         .limit(limit)
         .offset(offset)
     )
-    items = [
-        InventoryBalanceItem(**dict(row._mapping))
-        for row in db.execute(stmt).all()
-    ]
+    items = [InventoryBalanceItem(**dict(row._mapping)) for row in db.execute(stmt).all()]
     return InventoryBalanceListResponse(total=total, limit=limit, offset=offset, items=items)
 
 
@@ -790,11 +795,9 @@ def list_inventory_adjustment_options(
     db: Session, *, limit: int = 50, offset: int = 0
 ) -> InventoryBatchOptionListResponse:
     """Return production-batch choices without exposing raw internal ORM records."""
-    joins = (
-        ProductionBatch.__table__
-        .join(ProductVariant.__table__, ProductionBatch.variant_id == ProductVariant.id)
-        .join(Product.__table__, ProductVariant.product_id == Product.id)
-    )
+    joins = ProductionBatch.__table__.join(
+        ProductVariant.__table__, ProductionBatch.variant_id == ProductVariant.id
+    ).join(Product.__table__, ProductVariant.product_id == Product.id)
     total = db.scalar(select(func.count(ProductionBatch.id)).select_from(joins)) or 0
     stmt = (
         select(
@@ -811,10 +814,7 @@ def list_inventory_adjustment_options(
         .limit(limit)
         .offset(offset)
     )
-    items = [
-        InventoryBatchOption(**dict(row._mapping))
-        for row in db.execute(stmt).all()
-    ]
+    items = [InventoryBatchOption(**dict(row._mapping)) for row in db.execute(stmt).all()]
     return InventoryBatchOptionListResponse(total=total, limit=limit, offset=offset, items=items)
 
 
@@ -836,11 +836,9 @@ def list_stock_movements(
     if movement_type is not None:
         filters.append(StockMovement.movement_type == movement_type)
 
-    joins = (
-        StockMovement.__table__
-        .join(Warehouse.__table__, StockMovement.warehouse_id == Warehouse.id)
-        .join(ProductionBatch.__table__, StockMovement.batch_id == ProductionBatch.id)
-    )
+    joins = StockMovement.__table__.join(
+        Warehouse.__table__, StockMovement.warehouse_id == Warehouse.id
+    ).join(ProductionBatch.__table__, StockMovement.batch_id == ProductionBatch.id)
     total = db.scalar(select(func.count(StockMovement.id)).select_from(joins).where(*filters)) or 0
     stmt = (
         select(

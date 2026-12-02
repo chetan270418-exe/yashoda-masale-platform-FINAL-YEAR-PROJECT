@@ -336,3 +336,261 @@ def test_owner_can_create_dealer_and_distributor_accounts(client, db):
     )
     assert r_dist.status_code == 201
     assert r_dist.json()["role_name"] == "distributor"
+
+
+# ── Account Management, Change Password & Password Reset ──────────────────────
+
+
+def test_owner_can_update_user_access_with_guards_and_audit(client, db):
+    owner = _make_user(db, email="adm_owner@test.com", role_name="owner")
+    staff = _make_user(db, email="adm_staff@test.com", role_name="factory")
+    consumer = _make_user(db, email="adm_cons@test.com", role_name="consumer")
+
+    owner_h = {
+        "Authorization": f"Bearer {create_access_token({'sub': str(owner.id), 'role': 'owner'})}"
+    }
+    staff_h = {
+        "Authorization": f"Bearer {create_access_token({'sub': str(staff.id), 'role': 'factory'})}"
+    }
+
+    # Non-owner forbidden
+    assert (
+        client.patch(
+            f"/api/v1/auth/users/{staff.id}",
+            headers=staff_h,
+            json={"is_active": False},
+        ).status_code
+        == 403
+    )
+
+    # Owner cannot deactivate or demote self
+    self_deact = client.patch(
+        f"/api/v1/auth/users/{owner.id}",
+        headers=owner_h,
+        json={"is_active": False},
+    )
+    assert self_deact.status_code == 400
+    assert self_deact.json()["code"] == "CANNOT_MODIFY_SELF"
+
+    self_demote = client.patch(
+        f"/api/v1/auth/users/{owner.id}",
+        headers=owner_h,
+        json={"role_name": "warehouse"},
+    )
+    assert self_demote.status_code == 400
+    assert self_demote.json()["code"] == "CANNOT_MODIFY_SELF"
+
+    # B10: consumer cannot be promoted to staff; staff cannot be converted to consumer
+    promo = client.patch(
+        f"/api/v1/auth/users/{consumer.id}",
+        headers=owner_h,
+        json={"role_name": "warehouse"},
+    )
+    assert promo.status_code == 400
+    assert promo.json()["code"] == "INVALID_ROLE_CHANGE"
+
+    demote_to_cons = client.patch(
+        f"/api/v1/auth/users/{staff.id}",
+        headers=owner_h,
+        json={"role_name": "consumer"},
+    )
+    assert demote_to_cons.status_code == 400
+    assert demote_to_cons.json()["code"] == "INVALID_ROLE_CHANGE"
+
+    # Valid update: staff role factory -> warehouse and deactivate
+    ok = client.patch(
+        f"/api/v1/auth/users/{staff.id}",
+        headers=owner_h,
+        json={"full_name": "Warehouse Lead", "role_name": "warehouse", "is_active": False},
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["full_name"] == "Warehouse Lead"
+    assert body["role_name"] == "warehouse"
+    assert body["is_active"] is False
+
+    # Existing JWT immediately rejected
+    assert client.get("/api/v1/auth/me", headers=staff_h).status_code == 403
+
+    # Audited
+    audit = db.query(AuditLog).filter_by(action="UPDATE_USER_ACCESS", entity_id=staff.id).first()
+    assert audit is not None
+    assert audit.before["role"] == "factory"
+    assert audit.after["role"] == "warehouse"
+    assert audit.after["is_active"] is False
+
+    # All-null update is rejected without writing a no-op audit log
+    before_count = (
+        db.query(AuditLog).filter_by(action="UPDATE_USER_ACCESS", entity_id=staff.id).count()
+    )
+    noop = client.patch(
+        f"/api/v1/auth/users/{staff.id}",
+        headers=owner_h,
+        json={"is_active": None},
+    )
+    assert noop.status_code == 400
+    assert noop.json()["code"] == "NO_CHANGES_PROVIDED"
+    assert (
+        db.query(AuditLog).filter_by(action="UPDATE_USER_ACCESS", entity_id=staff.id).count()
+        == before_count
+    )
+
+    # Self role update check handles uppercase/whitespace consistently
+    self_same_case = client.patch(
+        f"/api/v1/auth/users/{owner.id}",
+        headers=owner_h,
+        json={"role_name": " OWNER "},
+    )
+    assert self_same_case.status_code == 200
+    self_diff_case = client.patch(
+        f"/api/v1/auth/users/{owner.id}",
+        headers=owner_h,
+        json={"role_name": " FACTORY "},
+    )
+    assert self_diff_case.status_code == 400
+    assert self_diff_case.json()["code"] == "CANNOT_MODIFY_SELF"
+
+
+def test_change_password_and_single_use_password_reset_flow(client, db, monkeypatch):
+    user = _make_user(db, email="pwd_user@test.com", password="OldPassword123", role_name="dealer")
+    token = create_access_token({"sub": str(user.id), "role": "dealer"})
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Wrong current password rejected
+    bad = client.post(
+        "/api/v1/auth/change-password",
+        headers=headers,
+        json={"current_password": "WrongPassword", "new_password": "NewPassword123"},
+    )
+    assert bad.status_code == 400
+    assert bad.json()["code"] == "INVALID_PASSWORD"
+
+    # Same password rejected
+    same = client.post(
+        "/api/v1/auth/change-password",
+        headers=headers,
+        json={"current_password": "OldPassword123", "new_password": "OldPassword123"},
+    )
+    assert same.status_code == 400
+    assert same.json()["code"] == "PASSWORD_UNCHANGED"
+
+    # Valid change password
+    ok = client.post(
+        "/api/v1/auth/change-password",
+        headers=headers,
+        json={"current_password": "OldPassword123", "new_password": "NewPassword123"},
+    )
+    assert ok.status_code == 200
+
+    # Login with old fails, new succeeds
+    assert (
+        client.post(
+            "/api/v1/auth/login", json={"email": "pwd_user@test.com", "password": "OldPassword123"}
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/v1/auth/login", json={"email": "pwd_user@test.com", "password": "NewPassword123"}
+        ).status_code
+        == 200
+    )
+
+    # Password reset request for unknown email still returns 200 without token
+    unk = client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "missing@test.com"},
+    )
+    assert unk.status_code == 200
+    assert unk.json()["reset_token"] is None
+
+    # Password reset request in local returns token
+    req_resp = client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "pwd_user@test.com"},
+    )
+    assert req_resp.status_code == 200
+    reset_token = req_resp.json()["reset_token"]
+    assert reset_token is not None
+
+    # Reset token CANNOT be used as Bearer access token
+    assert (
+        client.get(
+            "/api/v1/auth/me", headers={"Authorization": f"Bearer {reset_token}"}
+        ).status_code
+        == 401
+    )
+    # Access token CANNOT be used as password reset token
+    assert (
+        client.post(
+            "/api/v1/auth/password-reset/confirm",
+            json={"token": token, "new_password": "AnotherPassword123"},
+        ).status_code
+        == 400
+    )
+
+    # Confirm reset succeeds
+    conf = client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={"token": reset_token, "new_password": "ResetPassword123"},
+    )
+    assert conf.status_code == 200
+
+    # Replaying the same reset token fails (single-use)
+    replay = client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={"token": reset_token, "new_password": "ReplayPassword123"},
+    )
+    assert replay.status_code == 400
+    assert replay.json()["code"] == "INVALID_RESET_TOKEN"
+
+    # Login with reset password succeeds
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"email": "pwd_user@test.com", "password": "ResetPassword123"},
+        ).status_code
+        == 200
+    )
+
+    # Audit log never contains raw passwords or reset tokens
+    audits = db.query(AuditLog).filter(AuditLog.entity_id == user.id).all()
+    assert len(audits) >= 3
+    for row in audits:
+        serialized = str(row.before) + str(row.after)
+        assert "Password123" not in serialized
+        assert reset_token not in serialized
+
+    # Non-local environment hides reset_token from HTTP response
+    from app.auth.dependencies import password_reset_rate_limiter
+    from app.core.config import get_settings
+
+    password_reset_rate_limiter.reset()
+    monkeypatch.setattr(
+        get_settings(),
+        "environment",
+        "staging",
+    )
+    non_local_resp = client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "pwd_user@test.com"},
+    )
+    assert non_local_resp.status_code == 200
+    assert non_local_resp.json()["reset_token"] is None
+
+
+def test_password_reset_rate_limiting_enforced(client):
+    """Password reset endpoints enforce rate limiting (HTTP 429)."""
+    for _ in range(5):
+        r = client.post(
+            "/api/v1/auth/password-reset/request",
+            json={"email": "nobody@test.com"},
+        )
+        assert r.status_code == 200
+
+    blocked = client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "nobody@test.com"},
+    )
+    assert blocked.status_code == 429
+    assert blocked.json()["code"] == "RATE_LIMIT_EXCEEDED"

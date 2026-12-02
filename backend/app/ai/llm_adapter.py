@@ -135,20 +135,20 @@ class MockLLMAdapter(LLMAdapter):
                 "tool": "get_sales_summary",
                 "arguments": {"period": "last_30_days", "group_by": "variant"},
             }
-        if "stock" in lower or "inventory" in lower:
-            return {"tool": "check_stock", "arguments": {}}
-        if "slow" in lower:
-            return {
-                "tool": "get_slow_movers",
-                "arguments": {"threshold_days": 60},
-            }
-        if "history" in lower:
-            return {"tool": "get_dealer_history", "arguments": {}}
         if "reorder" in lower:
             return {
                 "tool": "create_order_draft",
                 "arguments": {"notes": "Monthly recurring auto-reorder"},
             }
+        if "slow" in lower:
+            return {
+                "tool": "get_slow_movers",
+                "arguments": {"threshold_days": 60},
+            }
+        if "stock" in lower or "inventory" in lower:
+            return {"tool": "check_stock", "arguments": {}}
+        if "history" in lower:
+            return {"tool": "get_dealer_history", "arguments": {}}
 
         return {"answer": self.generate(prompt, system_prompt, temperature)}
 

@@ -22,7 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.catalog.models import Category, Product, ProductVariant
-from app.inventory.models import InventoryBalance, Order, OrderItem, ProductionBatch
+from app.inventory.models import InventoryBalance, Order, OrderItem, ProductionBatch, Warehouse
 
 # Supported reporting windows.
 PERIOD_DAYS: dict[str, int] = {
@@ -267,9 +267,11 @@ def get_slow_movers(
         )
         .select_from(ProductionBatch)
         .join(InventoryBalance, InventoryBalance.batch_id == ProductionBatch.id)
+        .join(Warehouse, Warehouse.id == InventoryBalance.warehouse_id)
         .where(
             ProductionBatch.status == "released",
             ProductionBatch.expiry_date >= today,
+            Warehouse.is_active.is_(True),
         )
         .group_by(
             ProductionBatch.variant_id,
@@ -335,6 +337,68 @@ def get_slow_movers(
     return items[:limit]
 
 
+def get_slow_moving_batches(
+    db: Session,
+    *,
+    threshold_days: int = 30,
+    limit: int = 50,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Return released, non-expired batches in active warehouses with no recent sales.
+
+    Enforces Invariants B1 & B2: only released batches with expiry_date >= today
+    in active warehouses are reported, ordered by earliest expiry first (FEFO).
+    """
+    moment = now or datetime.now(UTC)
+    today = moment.date()
+    cutoff = moment - timedelta(days=threshold_days)
+
+    active_variants_subquery = (
+        select(OrderItem.variant_id)
+        .join(Order, Order.id == OrderItem.order_id)
+        .where(Order.status != _CANCELLED, Order.created_at >= cutoff)
+        .scalar_subquery()
+    )
+
+    query = (
+        select(
+            ProductionBatch.batch_code,
+            ProductVariant.sku,
+            Product.name.label("product_name"),
+            InventoryBalance.on_hand,
+            InventoryBalance.reserved,
+            ProductionBatch.expiry_date,
+            Warehouse.name.label("warehouse_name"),
+        )
+        .join(ProductVariant, ProductVariant.id == ProductionBatch.variant_id)
+        .join(Product, Product.id == ProductVariant.product_id)
+        .join(InventoryBalance, InventoryBalance.batch_id == ProductionBatch.id)
+        .join(Warehouse, Warehouse.id == InventoryBalance.warehouse_id)
+        .where(
+            ProductionBatch.status == "released",
+            ProductionBatch.expiry_date >= today,
+            Warehouse.is_active.is_(True),
+            ProductionBatch.variant_id.not_in(active_variants_subquery),
+            (InventoryBalance.on_hand - InventoryBalance.reserved) > Decimal("0"),
+        )
+        .order_by(ProductionBatch.expiry_date.asc(), ProductionBatch.batch_code.asc())
+        .limit(limit)
+    )
+
+    rows = db.execute(query).all()
+    return [
+        {
+            "batch_code": row.batch_code,
+            "sku": row.sku,
+            "product_name": row.product_name,
+            "available": _quantize_quantity(row.on_hand - row.reserved),
+            "expiry_date": row.expiry_date,
+            "warehouse": row.warehouse_name,
+        }
+        for row in rows
+    ]
+
+
 def sales_summary_csv_rows(summary: dict[str, Any]) -> tuple[list[str], list[dict[str, str]]]:
     """Flatten a sales summary into CSV rows.
 
@@ -378,6 +442,7 @@ __all__ = [
     "PERIOD_DAYS",
     "get_sales_summary",
     "get_slow_movers",
+    "get_slow_moving_batches",
     "resolve_window",
     "sales_summary_csv_rows",
 ]

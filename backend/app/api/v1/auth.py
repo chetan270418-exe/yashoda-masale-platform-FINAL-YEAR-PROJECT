@@ -1,16 +1,29 @@
 """Auth HTTP endpoints under /api/v1/auth (rules.md section 6)."""
 
+import uuid
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.auth import repository as repo
 from app.auth import service
-from app.auth.dependencies import get_current_user, login_rate_limiter, require_owner
+from app.auth.dependencies import (
+    get_current_user,
+    login_rate_limiter,
+    password_reset_rate_limiter,
+    require_owner,
+)
 from app.auth.models import User
 from app.auth.schemas import (
+    ChangePasswordRequest,
     LoginRequest,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    PasswordResetRequestResponse,
     StaffCreate,
+    StatusMessageResponse,
     TokenResponse,
+    UserAdminUpdate,
     UserCreate,
     UserRead,
 )
@@ -68,3 +81,58 @@ def list_users(
     """List all users (owner only)."""
     users = repo.get_all_users(db)
     return [_user_to_read(u) for u in users]
+
+
+@router.patch("/users/{user_id}", response_model=UserRead)
+def update_user(
+    user_id: uuid.UUID,
+    body: UserAdminUpdate,
+    db: Session = Depends(get_db),
+    owner: User = Depends(require_owner),
+) -> UserRead:
+    """Owner updates user access status, name, or non-consumer role."""
+    updated = service.update_user_access(db, user_id=user_id, data=body, actor=owner)
+    return _user_to_read(updated)
+
+
+@router.post("/change-password", response_model=StatusMessageResponse, status_code=200)
+def change_password(
+    body: ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> StatusMessageResponse:
+    """Change password for the currently authenticated user."""
+    service.change_password(db, user=user, data=body)
+    return StatusMessageResponse(message="Password updated successfully.")
+
+
+@router.post(
+    "/password-reset/request",
+    response_model=PasswordResetRequestResponse,
+    dependencies=[Depends(password_reset_rate_limiter)],
+)
+def request_password_reset(
+    body: PasswordResetRequest,
+    db: Session = Depends(get_db),
+) -> PasswordResetRequestResponse:
+    """Issue a short-lived signed reset token (returned in local environment only)."""
+    token = service.request_password_reset(db, body.email)
+    return PasswordResetRequestResponse(
+        message="If an active account exists for that email, a reset token has been generated.",
+        reset_token=token,
+    )
+
+
+@router.post(
+    "/password-reset/confirm",
+    response_model=StatusMessageResponse,
+    status_code=200,
+    dependencies=[Depends(password_reset_rate_limiter)],
+)
+def confirm_password_reset(
+    body: PasswordResetConfirm,
+    db: Session = Depends(get_db),
+) -> StatusMessageResponse:
+    """Confirm a single-use password reset token and set a new password."""
+    service.confirm_password_reset(db, body)
+    return StatusMessageResponse(message="Password has been reset successfully.")

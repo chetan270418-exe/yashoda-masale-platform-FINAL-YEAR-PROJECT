@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.catalog.models import Category, PriceList, PriceListItem, Product, ProductVariant
@@ -40,13 +40,29 @@ def get_product_by_id(db: Session, product_id: uuid.UUID) -> Product | None:
 
 
 def list_products(
-    db: Session, category_id: uuid.UUID | None = None, active_only: bool = True
+    db: Session,
+    category_id: uuid.UUID | None = None,
+    active_only: bool = True,
+    q: str | None = None,
 ) -> list[Product]:
     stmt = select(Product)
     if active_only:
         stmt = stmt.where(Product.is_active.is_(True))
     if category_id:
         stmt = stmt.where(Product.category_id == category_id)
+    if q and q.strip():
+        escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        sku_cond = ProductVariant.sku.ilike(pattern, escape="\\")
+        if active_only:
+            sku_cond = ProductVariant.is_active.is_(True) & sku_cond
+        stmt = stmt.where(
+            or_(
+                Product.name.ilike(pattern, escape="\\"),
+                Product.description.ilike(pattern, escape="\\"),
+                Product.variants.any(sku_cond),
+            )
+        )
     stmt = stmt.order_by(Product.name)
     return list(db.scalars(stmt).all())
 
@@ -102,6 +118,19 @@ def create_variant(
         is_active=is_active,
     )
     db.add(variant)
+    db.flush()
+    return variant
+
+
+def update_variant(
+    db: Session, variant: ProductVariant, **kwargs
+) -> ProductVariant:  # noqa: ANN003
+    if "pack_size_g" in kwargs and kwargs["pack_size_g"] is not None:
+        variant.pack_size_g = kwargs["pack_size_g"]
+    if "is_active" in kwargs and kwargs["is_active"] is not None:
+        variant.is_active = kwargs["is_active"]
+    if "image_url" in kwargs:
+        variant.image_url = kwargs["image_url"]
     db.flush()
     return variant
 
@@ -192,3 +221,20 @@ def add_price_list_item(
     db.add(item)
     db.flush()
     return item
+
+
+def get_price_history_for_variant(
+    db: Session,
+    variant_id: uuid.UUID,
+    price_list_name: str | None = None,
+) -> list[PriceListItem]:
+    """Return full price history for a variant across price lists, newest first."""
+    stmt = (
+        select(PriceListItem)
+        .join(PriceList, PriceList.id == PriceListItem.price_list_id)
+        .where(PriceListItem.variant_id == variant_id)
+    )
+    if price_list_name and price_list_name.strip():
+        stmt = stmt.where(PriceList.name == price_list_name.strip().upper())
+    stmt = stmt.order_by(PriceListItem.valid_from.desc(), PriceListItem.id.desc())
+    return list(db.scalars(stmt).all())

@@ -283,3 +283,178 @@ def test_price_update_creates_audit_log(client, db):
     updated_price = service.get_product_for_user(db, v100.product_id, role_name="consumer")
     v100_read = next(v for v in updated_price.variants if v.sku == "GM-100G")
     assert v100_read.price == Decimal("89.00")
+
+
+# ── Images, Search, Price Lists & History ─────────────────────────────────────
+
+
+def test_seed_catalog_populates_existing_local_product_images(db):
+    """seed_catalog sets image_url to existing local images and backfills missing image_url."""
+    from pathlib import Path
+
+    from scripts.seed_catalog import PRODUCTS, seed_catalog
+
+    seed_catalog(db)
+
+    repo_root = Path(__file__).resolve().parents[2]
+    for prod_data in PRODUCTS:
+        for var_data in prod_data["variants"]:
+            variant = db.query(ProductVariant).filter_by(sku=var_data["sku"]).one()
+            assert variant.image_url is not None
+            assert variant.image_url.startswith("/images/")
+            asset_path = repo_root / "frontend" / "public" / variant.image_url.lstrip("/")
+            assert asset_path.is_file(), f"Missing frontend image asset: {asset_path}"
+
+    # Clear one variant's image_url and set a custom one on another, then re-seed
+    gm100 = db.query(ProductVariant).filter_by(sku="GM-100G").one()
+    gm250 = db.query(ProductVariant).filter_by(sku="GM-250G").one()
+    gm100.image_url = None
+    gm250.image_url = "/images/custom-pack.jpg"
+    db.commit()
+
+    seed_catalog(db)
+    db.refresh(gm100)
+    db.refresh(gm250)
+    assert gm100.image_url is not None
+    assert gm250.image_url == "/images/custom-pack.jpg"
+
+
+def test_variant_update_image_search_and_price_history(client, db):
+    """Cover PATCH /products/variants/{id}, ?q= & include_inactive, and B9 price-history."""
+    prod, v100, v500 = _setup_spice_catalog(db)
+    v500.is_active = False
+    inactive_prod = Product(
+        name="Secret Inactive Spice", category_id=prod.category_id, is_active=False
+    )
+    db.add(inactive_prod)
+    db.commit()
+
+    owner = _make_user(db, email="cat_admin@test.com", role_name="owner")
+    factory = _make_user(db, email="cat_factory@test.com", role_name="factory")
+    dealer = _make_user(db, email="cat_dealer@test.com", role_name="dealer")
+    owner_h = {
+        "Authorization": f"Bearer {create_access_token({'sub': str(owner.id), 'role': 'owner'})}"
+    }
+    factory_token = create_access_token({"sub": str(factory.id), "role": "factory"})
+    factory_h = {"Authorization": f"Bearer {factory_token}"}
+    dealer_h = {
+        "Authorization": f"Bearer {create_access_token({'sub': str(dealer.id), 'role': 'dealer'})}"
+    }
+
+    # 1. Owner updates variant image_url; unsafe scheme rejected; non-owner forbidden
+    bad_img = client.patch(
+        f"/api/v1/products/variants/{v100.id}",
+        headers=owner_h,
+        json={"image_url": "javascript:alert(1)"},
+    )
+    assert bad_img.status_code == 422
+
+    assert (
+        client.patch(
+            f"/api/v1/products/variants/{v100.id}",
+            headers=dealer_h,
+            json={"image_url": "/images/gallery/gallery-02-black-bowls.jpg"},
+        ).status_code
+        == 403
+    )
+
+    patch_ok = client.patch(
+        f"/api/v1/products/variants/{v100.id}",
+        headers=owner_h,
+        json={"image_url": "/images/gallery/gallery-02-black-bowls.jpg"},
+    )
+    assert patch_ok.status_code == 200
+    assert patch_ok.json()["image_url"] == "/images/gallery/gallery-02-black-bowls.jpg"
+
+    # 2. Search ?q= by SKU and name; include_inactive restricted to owner/factory
+    by_sku = client.get("/api/v1/products?q=GM-100G")
+    assert by_sku.status_code == 200
+    assert len(by_sku.json()) == 1
+    assert [v["sku"] for v in by_sku.json()[0]["variants"]] == ["GM-100G"]
+
+    no_match = client.get("/api/v1/products?q=100%25_nonexistent")
+    assert no_match.status_code == 200
+    assert no_match.json() == []
+
+    # Inactive variant SKU must NOT match public ?q= search, only staff include_inactive=true
+    inactive_sku_pub = client.get("/api/v1/products?q=GM-500G")
+    assert inactive_sku_pub.status_code == 200
+    assert inactive_sku_pub.json() == []
+    inactive_sku_staff = client.get(
+        "/api/v1/products?q=GM-500G&include_inactive=true", headers=factory_h
+    )
+    assert inactive_sku_staff.status_code == 200
+    assert len(inactive_sku_staff.json()) == 1
+
+    # Additional unsafe image_url cases and null-only PATCH validation
+    for bad_url in ("/\\evil.com/x.jpg", "http://", "https://a.com/x\r\ny"):
+        assert (
+            client.patch(
+                f"/api/v1/products/variants/{v100.id}",
+                headers=owner_h,
+                json={"image_url": bad_url},
+            ).status_code
+            == 422
+        )
+
+    audit_before = db.query(AuditLog).filter_by(action="UPDATE_VARIANT", entity_id=v100.id).count()
+    null_noop = client.patch(
+        f"/api/v1/products/variants/{v100.id}",
+        headers=owner_h,
+        json={"pack_size_g": None},
+    )
+    assert null_noop.status_code == 400
+    assert null_noop.json()["code"] == "NO_CHANGES_PROVIDED"
+    assert (
+        db.query(AuditLog).filter_by(action="UPDATE_VARIANT", entity_id=v100.id).count()
+        == audit_before
+    )
+
+    # Explicitly clearing image_url with null remains valid
+    clear_img = client.patch(
+        f"/api/v1/products/variants/{v100.id}",
+        headers=owner_h,
+        json={"image_url": None},
+    )
+    assert clear_img.status_code == 200
+    assert clear_img.json()["image_url"] is None
+
+    # Dealer passing include_inactive=true still sees ONLY active products/variants
+    dealer_inc = client.get("/api/v1/products?include_inactive=true", headers=dealer_h)
+    assert dealer_inc.status_code == 200
+    assert all(p["is_active"] for p in dealer_inc.json())
+    assert all(v["is_active"] for p in dealer_inc.json() for v in p["variants"])
+
+    # Factory passing include_inactive=true sees inactive products & variants
+    factory_inc = client.get("/api/v1/products?include_inactive=true", headers=factory_h)
+    assert factory_inc.status_code == 200
+    assert any(p["name"] == "Secret Inactive Spice" for p in factory_inc.json())
+
+    # 3. Price lists & price history RBAC (B9)
+    assert client.get("/api/v1/price-lists").status_code == 401
+    assert client.get("/api/v1/price-lists", headers=dealer_h).status_code == 403
+    pl_resp = client.get("/api/v1/price-lists", headers=factory_h)
+    assert pl_resp.status_code == 200
+    assert {pl["name"] for pl in pl_resp.json()} >= {"MRP", "DEALER", "DISTRIBUTOR"}
+
+    # Update MRP twice to generate history
+    client.put(
+        f"/api/v1/products/variants/{v100.id}/prices/MRP",
+        headers=owner_h,
+        json={"price": "91.00"},
+    )
+    assert (
+        client.get(
+            f"/api/v1/products/variants/{v100.id}/prices/history", headers=dealer_h
+        ).status_code
+        == 403
+    )
+    hist_resp = client.get(
+        f"/api/v1/products/variants/{v100.id}/prices/history?price_list_name=MRP",
+        headers=owner_h,
+    )
+    assert hist_resp.status_code == 200
+    hist = hist_resp.json()
+    assert len(hist) == 2
+    assert hist[0]["price"] == "91.00"
+    assert hist[1]["price"] == "85.00"

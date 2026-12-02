@@ -3,6 +3,8 @@
 Rules: security rules in rules.md section 4.
 """
 
+import hashlib
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import bcrypt
@@ -38,6 +40,46 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
 def decode_access_token(token: str) -> dict | None:
     """Decode a JWT using PyJWT. Returns the payload dict or None if invalid/expired."""
     try:
-        return jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"])
+        payload = jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"])
+        if payload.get("purpose") not in (None, "access"):
+            return None
+        return payload
+    except jwt.PyJWTError:
+        return None
+
+
+def _password_reset_signing_key() -> str:
+    settings = get_settings()
+    return hashlib.sha256(f"{settings.jwt_secret}:password-reset".encode()).hexdigest()
+
+
+def password_fingerprint(password_hash: str) -> str:
+    """Short fingerprint of the current password hash so reset tokens are single-use."""
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
+
+
+def create_password_reset_token(
+    user_id: uuid.UUID,
+    password_hash: str,
+    expires_minutes: int = 15,
+) -> str:
+    """Create a short-lived, single-use signed token restricted to password reset."""
+    expire = datetime.now(UTC) + timedelta(minutes=expires_minutes)
+    payload = {
+        "sub": str(user_id),
+        "purpose": "password_reset",
+        "pwd_fp": password_fingerprint(password_hash),
+        "exp": expire,
+    }
+    return jwt.encode(payload, _password_reset_signing_key(), algorithm="HS256")
+
+
+def decode_password_reset_token(token: str) -> dict | None:
+    """Decode and validate a password reset token; returns None if invalid/expired."""
+    try:
+        payload = jwt.decode(token, _password_reset_signing_key(), algorithms=["HS256"])
+        if payload.get("purpose") != "password_reset":
+            return None
+        return payload
     except jwt.PyJWTError:
         return None

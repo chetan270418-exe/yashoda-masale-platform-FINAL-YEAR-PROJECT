@@ -4,7 +4,7 @@ Removes legacy order statuses ('open', 'shipped', 'partially_shipped'),
 scopes idempotency_key uniqueness per customer (customer_id, idempotency_key),
 and adds invoices, shipments, and shipment_events tables.
 
-Revision ID: 0009_order_hardening_and_invoices
+Revision ID: 0009_order_hardening_invoices
 Revises: 0008_qr_traceability_analytics
 Create Date: 2026-10-30 23:20:00.000000
 """
@@ -12,7 +12,7 @@ Create Date: 2026-10-30 23:20:00.000000
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0009_order_hardening_and_invoices"
+revision = "0009_order_hardening_invoices"
 down_revision = "0008_qr_traceability_analytics"
 branch_labels = None
 depends_on = None

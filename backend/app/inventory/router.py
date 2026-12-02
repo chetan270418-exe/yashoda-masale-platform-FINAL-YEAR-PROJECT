@@ -13,8 +13,8 @@ from app.core.db import get_db
 from app.inventory import service
 from app.inventory.schemas import (
     ExpiryAlertResponse,
-    InventoryBatchOptionListResponse,
     InventoryBalanceListResponse,
+    InventoryBatchOptionListResponse,
     LowStockAlertResponse,
     StockAdjustmentRequest,
     StockAdjustmentResponse,
@@ -64,10 +64,10 @@ def list_inventory(
 def list_inventory_movements(
     warehouse_id: uuid.UUID | None = Query(None),
     batch_id: uuid.UUID | None = Query(None),
-    movement_type: Literal[
-        "receipt", "reserve", "release", "dispatch", "adjustment_in", "adjustment_out"
-    ]
-    | None = Query(None),
+    movement_type: (
+        Literal["receipt", "reserve", "release", "dispatch", "adjustment_in", "adjustment_out"]
+        | None
+    ) = Query(None),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),

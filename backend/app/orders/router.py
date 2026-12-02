@@ -26,6 +26,8 @@ from app.orders.schemas import (
     OrderDispatchRequest,
     OrderRead,
     OrderReserveRequest,
+    OrderReturnDecisionRequest,
+    OrderReturnDecisionResponse,
     OrderReturnRequest,
     PaymentRecordRequest,
     ShipmentCreate,
@@ -43,6 +45,7 @@ ORDER_CREATION_ROLES = {"consumer", "dealer", "distributor", "owner"}
 FULFILLMENT_ROLES = {"owner", "warehouse"}
 
 require_fulfillment_staff = require_roles("owner", "warehouse")
+require_return_inspector = require_roles("owner", "warehouse", "factory")
 
 
 @router.post(
@@ -267,6 +270,32 @@ def return_order(
         actor_id=current_user.id,
     )
     return OrderRead.model_validate(order)
+
+
+@router.post(
+    "/{order_id}/return-decision",
+    response_model=OrderReturnDecisionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Inspect returned order and restock, quarantine, or scrap (Invariant B7)",
+)
+def inspect_returned_order(
+    order_id: uuid.UUID,
+    payload: OrderReturnDecisionRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_return_inspector)],
+) -> OrderReturnDecisionResponse:
+    """Warehouse/Quality decision for a returned order (restock, quarantine, or scrap)."""
+    outcome = service.process_return_decision(
+        db=db,
+        order_id=order_id,
+        decision=payload.decision,
+        warehouse_id=payload.warehouse_id,
+        batch_id=payload.batch_id,
+        quantity=payload.quantity,
+        notes=payload.notes,
+        actor_id=current_user.id,
+    )
+    return OrderReturnDecisionResponse(**outcome)
 
 
 @router.post(

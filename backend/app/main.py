@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.ai import router as ai_router
 from app.analytics.router import router as analytics_router
 from app.api.v1 import auth, health
+from app.audit.router import router as audit_router
 from app.catalog import router as catalog_router
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
@@ -39,6 +40,7 @@ def create_app() -> FastAPI:
     app.include_router(production_router)
     app.include_router(traceability_router)
     app.include_router(analytics_router)
+    app.include_router(audit_router)
     return app
 
 

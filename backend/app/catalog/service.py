@@ -14,11 +14,14 @@ from app.catalog.models import Product
 from app.catalog.schemas import (
     CategoryCreate,
     CategoryRead,
+    PriceHistoryItemRead,
+    PriceListRead,
     ProductCreate,
     ProductRead,
     ProductUpdate,
     VariantCreate,
     VariantRead,
+    VariantUpdate,
 )
 from app.core.errors import AppError
 
@@ -198,15 +201,101 @@ def set_variant_price(
     db.commit()
 
 
+def update_variant(
+    db: Session,
+    variant_id: uuid.UUID,
+    data: VariantUpdate,
+    actor_id: uuid.UUID,
+) -> VariantRead:
+    """Update variant pack size, image_url, or active status (owner only)."""
+    variant = repo.get_variant_by_id(db, variant_id)
+    if not variant:
+        raise AppError("VARIANT_NOT_FOUND", "Variant does not exist.", 404)
+
+    updates = data.model_dump(exclude_unset=True)
+    has_non_null_change = any(val is not None for key, val in updates.items() if key != "image_url")
+    if not updates or ("image_url" not in updates and not has_non_null_change):
+        raise AppError(
+            "NO_CHANGES_PROVIDED",
+            "Provide at least one variant field to update.",
+            400,
+        )
+
+    before = {
+        "pack_size_g": variant.pack_size_g,
+        "image_url": variant.image_url,
+        "is_active": variant.is_active,
+    }
+    variant = repo.update_variant(db, variant, **updates)
+    after = {
+        "pack_size_g": variant.pack_size_g,
+        "image_url": variant.image_url,
+        "is_active": variant.is_active,
+    }
+
+    log_action(
+        db,
+        actor_id=actor_id,
+        action="UPDATE_VARIANT",
+        entity="product_variants",
+        entity_id=variant.id,
+        before=before,
+        after=after,
+    )
+    db.commit()
+    db.refresh(variant)
+    return VariantRead(
+        id=variant.id,
+        product_id=variant.product_id,
+        sku=variant.sku,
+        pack_size_g=variant.pack_size_g,
+        image_url=variant.image_url,
+        is_active=variant.is_active,
+        price=None,
+    )
+
+
+def list_price_lists(db: Session) -> list[PriceListRead]:
+    """List all configured price list tiers (owner/staff only, B9)."""
+    return [PriceListRead.model_validate(pl) for pl in repo.list_price_lists(db)]
+
+
+def get_variant_price_history(
+    db: Session,
+    variant_id: uuid.UUID,
+    price_list_name: str | None = None,
+) -> list[PriceHistoryItemRead]:
+    """Return historical price entries for a variant across price tiers (B9)."""
+    variant = repo.get_variant_by_id(db, variant_id)
+    if not variant:
+        raise AppError("VARIANT_NOT_FOUND", "Variant does not exist.", 404)
+
+    rows = repo.get_price_history_for_variant(
+        db, variant_id=variant_id, price_list_name=price_list_name
+    )
+    return [
+        PriceHistoryItemRead(
+            id=row.id,
+            price_list_id=row.price_list_id,
+            price_list_name=row.price_list.name,
+            variant_id=row.variant_id,
+            price=row.price,
+            valid_from=row.valid_from,
+        )
+        for row in rows
+    ]
+
+
 def get_products_for_user(
     db: Session,
     role_name: str | None,
     category_id: uuid.UUID | None = None,
     active_only: bool = True,
+    q: str | None = None,
 ) -> list[ProductRead]:
     """List products with prices resolved specifically for the user's role (B9)."""
     price_list_name = resolve_price_list_name_for_role(role_name)
-    products = repo.list_products(db, category_id=category_id, active_only=active_only)
+    products = repo.list_products(db, category_id=category_id, active_only=active_only, q=q)
 
     price_list = repo.get_price_list_by_name(db, price_list_name)
     price_list_id = price_list.id if price_list else None

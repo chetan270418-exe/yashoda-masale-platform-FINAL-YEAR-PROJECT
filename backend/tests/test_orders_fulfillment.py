@@ -916,3 +916,189 @@ def test_multi_item_order_atomic_reservation_rollback(
 
     order_in_db = db.scalar(select(Order).where(Order.id == uuid.UUID(order_id)))
     assert order_in_db.status == "pending"
+
+
+def test_return_inspection_decision_enforces_b7_b1_b2_b5_and_quantity_cap(
+    client: TestClient, db: Session, fulfillment_catalog, warehouse
+):
+    """POST /api/v1/orders/{id}/return-decision enforces B7, B1, B2, B5, RBAC, and qty cap."""
+    from app.audit.models import AuditLog
+
+    consumer = _make_user(db, email="ret_dec_cons@test.com", role_name="consumer")
+    wh_staff = _make_user(db, email="ret_dec_wh@test.com", role_name="warehouse")
+    factory_staff = _make_user(db, email="ret_dec_fac@test.com", role_name="factory")
+    var_a = fulfillment_catalog["var_a"]
+    var_b = fulfillment_catalog["var_b"]
+
+    batch_rel, bal_rel = _create_batch_and_balance(
+        db, warehouse, var_a, "RET-REL", 30, on_hand=10, status="released"
+    )
+    batch_hold, _ = _create_batch_and_balance(
+        db, warehouse, var_a, "RET-HLD", 40, on_hand=0, status="on_hold"
+    )
+    batch_exp, _ = _create_batch_and_balance(
+        db, warehouse, var_a, "RET-EXP", -2, on_hand=0, status="released"
+    )
+    batch_other_var, _ = _create_batch_and_balance(
+        db, warehouse, var_b, "RET-OTHER", 30, on_hand=5, status="released"
+    )
+
+    order_data = _create_order_via_api(client, consumer, var_a.id, quantity="4.000")
+    order_id = order_data["id"]
+
+    # Cannot inspect before order is in 'returned' status
+    early = client.post(
+        f"/api/v1/orders/{order_id}/return-decision",
+        json={
+            "decision": "restock",
+            "warehouse_id": str(warehouse.id),
+            "batch_id": str(batch_rel.id),
+            "quantity": "1.000",
+        },
+        headers=_auth_header(wh_staff),
+    )
+    assert early.status_code == 400
+    assert early.json()["code"] == "ORDER_NOT_RETURNED"
+
+    # Fulfill and return order
+    client.post(f"/api/v1/orders/{order_id}/reserve", headers=_auth_header(wh_staff))
+    client.post(f"/api/v1/orders/{order_id}/pack", headers=_auth_header(wh_staff))
+    client.post(f"/api/v1/orders/{order_id}/dispatch", headers=_auth_header(wh_staff))
+    _deliver_order(client, db, order_id, wh_staff)
+    assert (
+        client.post(
+            f"/api/v1/orders/{order_id}/return",
+            json={"reason": "Box damaged"},
+            headers=_auth_header(wh_staff),
+        ).status_code
+        == 200
+    )
+    db.refresh(bal_rel)
+    assert bal_rel.on_hand == Decimal("6.000")
+
+    # Consumer forbidden (403)
+    assert (
+        client.post(
+            f"/api/v1/orders/{order_id}/return-decision",
+            json={
+                "decision": "quarantine",
+                "warehouse_id": str(warehouse.id),
+                "batch_id": str(batch_rel.id),
+                "quantity": "1.000",
+            },
+            headers=_auth_header(consumer),
+        ).status_code
+        == 403
+    )
+
+    # Cannot restock non-released batch (B1)
+    b1_fail = client.post(
+        f"/api/v1/orders/{order_id}/return-decision",
+        json={
+            "decision": "restock",
+            "warehouse_id": str(warehouse.id),
+            "batch_id": str(batch_hold.id),
+            "quantity": "1.000",
+        },
+        headers=_auth_header(factory_staff),
+    )
+    assert b1_fail.status_code == 400
+    assert b1_fail.json()["code"] == "BATCH_NOT_RELEASED"
+
+    # Cannot restock expired batch (B2)
+    b2_fail = client.post(
+        f"/api/v1/orders/{order_id}/return-decision",
+        json={
+            "decision": "restock",
+            "warehouse_id": str(warehouse.id),
+            "batch_id": str(batch_exp.id),
+            "quantity": "1.000",
+        },
+        headers=_auth_header(factory_staff),
+    )
+    assert b2_fail.status_code == 400
+    assert b2_fail.json()["code"] == "BATCH_EXPIRED"
+
+    # Cannot inspect unrelated variant batch
+    var_fail = client.post(
+        f"/api/v1/orders/{order_id}/return-decision",
+        json={
+            "decision": "scrap",
+            "warehouse_id": str(warehouse.id),
+            "batch_id": str(batch_other_var.id),
+            "quantity": "1.000",
+        },
+        headers=_auth_header(wh_staff),
+    )
+    assert var_fail.status_code == 400
+    assert var_fail.json()["code"] == "VARIANT_NOT_IN_ORDER"
+
+    # 1 unit scrapped (B7: does NOT touch sellable stock)
+    scrap_resp = client.post(
+        f"/api/v1/orders/{order_id}/return-decision",
+        json={
+            "decision": "scrap",
+            "warehouse_id": str(warehouse.id),
+            "batch_id": str(batch_rel.id),
+            "quantity": "1.000",
+            "notes": "Outer pouch torn",
+        },
+        headers=_auth_header(factory_staff),
+    )
+    assert scrap_resp.status_code == 200
+    assert scrap_resp.json()["restocked"] is False
+    db.refresh(bal_rel)
+    assert bal_rel.on_hand == Decimal("6.000")
+
+    # 3 units restocked -> on_hand becomes 9.000 with StockMovement(receipt, return_inspection)
+    restock_resp = client.post(
+        f"/api/v1/orders/{order_id}/return-decision",
+        json={
+            "decision": "restock",
+            "warehouse_id": str(warehouse.id),
+            "batch_id": str(batch_rel.id),
+            "quantity": "3.000",
+            "notes": "Seal intact; passed QA",
+        },
+        headers=_auth_header(wh_staff),
+    )
+    assert restock_resp.status_code == 200
+    rbody = restock_resp.json()
+    assert rbody["restocked"] is True
+    assert rbody["new_on_hand"] == "9.000"
+    assert rbody["new_available"] == "9.000"
+
+    db.refresh(bal_rel)
+    assert bal_rel.on_hand == Decimal("9.000")
+
+    ret_move = db.scalar(
+        select(StockMovement).where(
+            StockMovement.reference_type == "return_inspection",
+            StockMovement.reference_id == order_id,
+        )
+    )
+    assert ret_move is not None
+    assert ret_move.movement_type == "receipt"
+    assert ret_move.quantity == Decimal("3.000")
+
+    # Exceeding total ordered qty (already inspected 1 + 3 = 4) must be rejected
+    over_resp = client.post(
+        f"/api/v1/orders/{order_id}/return-decision",
+        json={
+            "decision": "restock",
+            "warehouse_id": str(warehouse.id),
+            "batch_id": str(batch_rel.id),
+            "quantity": "1.000",
+        },
+        headers=_auth_header(wh_staff),
+    )
+    assert over_resp.status_code == 400
+    assert over_resp.json()["code"] == "RETURN_QUANTITY_EXCEEDED"
+
+    audits = db.scalars(
+        select(AuditLog).where(
+            AuditLog.entity_id == uuid.UUID(order_id),
+            AuditLog.action == "ORDER_RETURN_DECISION",
+        )
+    ).all()
+    assert len(audits) == 2

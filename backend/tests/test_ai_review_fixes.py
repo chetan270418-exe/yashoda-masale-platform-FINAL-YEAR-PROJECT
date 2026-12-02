@@ -334,6 +334,25 @@ def test_create_order_draft_decimal_string_types(db: Session, dealer_user: User)
     assert isinstance(item["line_total"], str)
     assert item["unit_price"] == "45.50"
     assert item["line_total"] == "136.50"
+    assert item["available_stock"] == "0.000"
+
+
+def test_create_order_draft_rejects_merged_quantity_above_10000(db: Session, dealer_user: User):
+    """Merged duplicate variant lines exceeding 10,000 units must be rejected."""
+    _, var = _setup_variant_with_prices(db, dealer_price=Decimal("45.50"))
+    with pytest.raises(ToolArgumentError) as exc_info:
+        execute_tool(
+            db,
+            dealer_user,
+            "create_order_draft",
+            {
+                "items": [
+                    {"variant_id": str(var.id), "quantity": "6000"},
+                    {"variant_id": str(var.id), "quantity": "6000"},
+                ]
+            },
+        )
+    assert "cannot exceed 10,000" in str(exc_info.value)
 
 
 # ── 2. get_sales_summary Tests ───────────────────────────────────────────────
@@ -625,6 +644,111 @@ def test_get_slow_movers_threshold_and_fefo_expiry_sort(db: Session, owner_user:
     target_b3 = next(s for s in slow_batches if s["batch_code"] == b3.batch_code)
     assert isinstance(target_b3["available"], str)
     assert Decimal(target_b3["available"]) == Decimal("30.000")
+
+
+def test_get_slow_movers_and_check_stock_exclude_expired_and_inactive_warehouses(
+    db: Session, owner_user: User
+):
+    """Invariant B2: expired released batches & inactive warehouses are excluded."""
+    active_wh = Warehouse(code=f"WH-ACT-{uuid.uuid4().hex[:6]}", name="Active WH", is_active=True)
+    inactive_wh = Warehouse(
+        code=f"WH-INA-{uuid.uuid4().hex[:6]}", name="Inactive WH", is_active=False
+    )
+    db.add_all([active_wh, inactive_wh])
+    db.flush()
+
+    _, var = _setup_variant_with_prices(db, mrp=Decimal("50.00"))
+    today = date.today()
+
+    b_valid = ProductionBatch(
+        variant_id=var.id,
+        batch_code=f"B-VAL-{uuid.uuid4().hex[:6]}",
+        status="released",
+        expiry_date=today + timedelta(days=30),
+    )
+    b_expired = ProductionBatch(
+        variant_id=var.id,
+        batch_code=f"B-EXP-{uuid.uuid4().hex[:6]}",
+        status="released",
+        expiry_date=today - timedelta(days=1),
+    )
+    b_inact = ProductionBatch(
+        variant_id=var.id,
+        batch_code=f"B-INACT-{uuid.uuid4().hex[:6]}",
+        status="released",
+        expiry_date=today + timedelta(days=45),
+    )
+    db.add_all([b_valid, b_expired, b_inact])
+    db.flush()
+
+    db.add_all(
+        [
+            InventoryBalance(
+                warehouse_id=active_wh.id,
+                batch_id=b_valid.id,
+                on_hand=Decimal("12.000"),
+                reserved=Decimal("0.000"),
+            ),
+            InventoryBalance(
+                warehouse_id=active_wh.id,
+                batch_id=b_expired.id,
+                on_hand=Decimal("90.000"),
+                reserved=Decimal("0.000"),
+            ),
+            InventoryBalance(
+                warehouse_id=inactive_wh.id,
+                batch_id=b_inact.id,
+                on_hand=Decimal("70.000"),
+                reserved=Decimal("0.000"),
+            ),
+        ]
+    )
+    db.commit()
+
+    slow_res = execute_tool(db, owner_user, "get_slow_movers", {"threshold_days": 30})
+    slow_codes = {row["batch_code"] for row in slow_res["slow_movers"]}
+    assert b_valid.batch_code in slow_codes
+    assert b_expired.batch_code not in slow_codes
+    assert b_inact.batch_code not in slow_codes
+
+    stock_res = execute_tool(db, owner_user, "check_stock", {"sku": var.sku})
+    assert len(stock_res["stock"]) == 1
+    assert Decimal(stock_res["stock"][0]["available_stock"]) == Decimal("12.000")
+
+
+def test_tool_get_sales_summary_matches_analytics_service(db: Session, owner_user: User):
+    """tool_get_sales_summary delegates to analytics service and matches revenue/units."""
+    from app.analytics.service import get_sales_summary
+
+    _, var = _setup_variant_with_prices(db, mrp=Decimal("45.00"))
+    o = Order(
+        order_number=f"ORD-PAR-{uuid.uuid4().hex[:6]}",
+        status="delivered",
+        total_amount=Decimal("180.00"),
+    )
+    db.add(o)
+    db.flush()
+    db.add(
+        OrderItem(
+            order_id=o.id,
+            variant_id=var.id,
+            quantity=Decimal("4.000"),
+            unit_price_snapshot=Decimal("45.00"),
+            price_list_code="MRP",
+            line_total=Decimal("180.00"),
+        )
+    )
+    db.commit()
+
+    svc_summary = get_sales_summary(db, period="all_time", group_by="variant")
+    tool_summary = execute_tool(
+        db, owner_user, "get_sales_summary", {"period": "all_time", "group_by": "variant"}
+    )
+    assert tool_summary["total_revenue"] == str(svc_summary["total_revenue"])
+    assert tool_summary["total_units_sold"] == str(svc_summary["total_units_sold"])
+    target = next(item for item in tool_summary["sales"] if item["sku"] == var.sku)
+    assert target["revenue"] == "180.00"
+    assert target["total_sold_quantity"] == "4.000"
 
 
 # ── 4. Rate Limiting Tests ────────────────────────────────────────────────────
