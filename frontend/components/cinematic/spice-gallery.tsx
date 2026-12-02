@@ -8,6 +8,7 @@ import { useScrollTimeline } from "@/lib/motion/use-scroll-timeline";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { SplitText } from "@/components/motion/split-text";
 import { SpiceParticles } from "@/components/motion/spice-particles";
+import { BrandLogo } from "@/components/brand/logo";
 
 type Card = {
   src: string;
@@ -100,16 +101,39 @@ export function SpiceGallery() {
             </figure>
           ))}
           <div className="gallery-card gallery-card-end">
+            <BrandLogo variant="seal" className="gallery-end-mark" alt=""/>
             <span className="eyebrow">Next</span>
             <h3>See what is actually in the catalogue.</h3>
+            <p>Every product on that shelf is a real row in SpiceChain, priced for your role.</p>
             <Link className="button button-light" href="/shop">Browse the collection</Link>
           </div>
         </div>
 
+        <div className="gallery-hint" aria-hidden="true">
+          <span className="gallery-hint-line"/>
+          <span>Keep scrolling</span>
+        </div>
         <div className="gallery-progress" aria-hidden="true"><span /></div>
       </div>
 
       <div className="gallery-track" aria-hidden="true" />
+
+      {/* The closing panel fills the run-out below the pinned stage, so the
+          section never ends on an empty band of colour. */}
+      <div className="gallery-outro">
+        <div className="gallery-outro-inner page-width">
+          <BrandLogo variant="seal" className="gallery-outro-mark" alt="Yashoda Masale"/>
+          <div>
+            <span className="eyebrow">From our kitchen, with care</span>
+            <h2>Rooted in the everyday. Made to bring us together.</h2>
+            <p>Pick a masala, build a bag, and follow the batch behind it all the way to the pack.</p>
+          </div>
+          <div className="gallery-outro-actions">
+            <Link className="button button-light" href="/shop">Browse the collection</Link>
+            <Link className="gallery-outro-link" href="/trace">Trace a batch</Link>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

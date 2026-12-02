@@ -504,48 +504,93 @@
 .add-button > * { position: relative; z-index: 1; }
 
 /* --- Horizontal gallery sequence ------------------------------------------ */
-.gallery { position: relative; color: #f6ead6; background: linear-gradient(180deg, #1d140f 0%, #1d140f 62%, #241710 88%, #2b1c13 100%); overflow: hidden; }
+/* The section must not clip its own overflow: `overflow: hidden` on an
+   ancestor turns it into a scroll container and silently breaks the sticky
+   stage, which left a huge empty band where the pinned sequence should be.
+   The horizontal clipping happens on the stage instead. */
+.gallery { position: relative; color: #f6ead6; background: #1d140f; }
 .gallery-stage {
   position: sticky;
   z-index: 2;
   top: 0;
   height: 100svh;
-  min-height: 560px;
+  min-height: 480px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 24px;
-  padding-block: 78px 64px;
+  justify-content: center;
+  padding-block: 112px 74px;
 }
-.gallery-track { height: 280vh; pointer-events: none; }
+.gallery-track { height: 240vh; pointer-events: none; }
 .gallery-particles { position: absolute; inset: 0; pointer-events: none; }
-.gallery-intro { position: relative; z-index: 3; width: min(1220px, calc(100% - 64px)); margin-inline: auto; }
-.gallery-intro h2 { margin: 10px 0 10px; font: 400 clamp(27px, 3.3vw, 44px)/1.12 var(--serif); letter-spacing: -.035em; }
+.gallery-intro {
+  position: absolute;
+  z-index: 3;
+  top: 40px;
+  left: 0;
+  right: 0;
+  width: min(1220px, calc(100% - 64px));
+  margin-inline: auto;
+}
+.gallery-intro h2 { margin: 8px 0 6px; font: 400 clamp(24px, 3vw, 42px)/1.14 var(--serif); letter-spacing: -.035em; }
 .gallery-intro p { margin: 0; color: #b8a68e; font-size: 11px; }
 .gallery-rail {
   position: relative;
   z-index: 2;
   display: flex;
-  align-items: flex-end;
-  gap: clamp(20px, 2.4vw, 38px);
+  align-items: center;
+  gap: clamp(18px, 2vw, 34px);
   padding-inline: max(32px, calc((100% - 1220px) / 2));
   transform: translate3d(calc(var(--rail-shift, 0px) * -1), 0, 0);
   will-change: transform;
 }
-.gallery-card { flex: 0 0 auto; width: min(29vw, 370px); margin: 0; }
+.gallery-card { flex: 0 0 auto; width: min(25vw, 30vh, 340px); margin: 0; }
 .gallery-card-media { position: relative; aspect-ratio: 4/5; overflow: hidden; border-radius: 3px; background: #2b1a12; }
 .gallery-card-image { object-fit: cover; width: 100%; height: 100%; transition: transform var(--motion-slow) var(--motion-ease); }
 .gallery-card:hover .gallery-card-image { transform: scale(1.06); }
-.gallery-card figcaption { padding-top: 16px; }
+.gallery-card figcaption { padding-top: 14px; }
 .gallery-card-index { display: block; color: var(--gold); font-size: 10px; letter-spacing: .22em; }
-.gallery-card h3 { margin: 6px 0 8px; font: 400 22px/1.2 var(--serif); }
-.gallery-card p { margin: 0; color: #c1ae95; font-size: 12px; }
-.gallery-card-end { width: min(26vw, 330px); display: grid; gap: 16px; align-content: center; }
-.gallery-card-end h3 { font-size: 27px; }
+.gallery-card h3 { margin: 5px 0 7px; font: 400 20px/1.2 var(--serif); }
+.gallery-card p { margin: 0; color: #c1ae95; font-size: 11.5px; line-height: 1.55; }
+.gallery-card-end { display: grid; gap: 12px; align-content: center; padding: 26px 22px; background: rgba(255,255,255,.04); border: 1px solid rgba(240,215,173,.18); border-radius: 3px; }
+.gallery-card-end h3 { font-size: 25px; }
 .gallery-card-end .eyebrow { color: #dab980; }
-.gallery-progress { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; background: rgba(255,255,255,.08); }
+.gallery-card-end p { color: #c1ae95; }
+.gallery-end-mark { width: 62px; }
+.gallery-hint {
+  position: absolute;
+  z-index: 3;
+  bottom: 24px;
+  left: max(32px, calc((100% - 1220px) / 2));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgba(226,208,183,.45);
+  font-size: 9px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+.gallery-hint-line { width: 32px; height: 1px; background: currentColor; }
+.gallery-progress { position: absolute; z-index: 3; right: 0; bottom: 0; left: 0; height: 2px; background: rgba(255,255,255,.08); }
 .gallery-progress span { display: block; height: 100%; width: calc(var(--scroll-progress, 0) * 100%); background: linear-gradient(90deg, var(--gold), var(--orange)); }
+
+/* Closing panel — fills the run-out below the pinned stage */
+.gallery-outro {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  min-height: min(74svh, 620px);
+  background: linear-gradient(180deg, #241710, #302016 55%, #3c2818);
+}
+.gallery-outro-inner { display: grid; grid-template-columns: auto 1fr auto; gap: clamp(22px, 3.4vw, 58px); align-items: center; }
+.gallery-outro-mark { width: 92px; }
+.gallery-outro .eyebrow { color: #dab980; }
+.gallery-outro h2 { margin: 10px 0 10px; font: 400 clamp(24px, 2.7vw, 40px)/1.16 var(--serif); letter-spacing: -.03em; }
+.gallery-outro p { margin: 0; color: #c1ae95; font-size: 12px; }
+.gallery-outro-actions { display: flex; align-items: center; gap: 20px; }
+.gallery-outro-link { color: #f0d7ad; font-size: 11px; letter-spacing: .04em; border-bottom: 1px solid rgba(240,215,173,.4); padding-bottom: 3px; }
+.gallery-outro-link:hover { color: #fff6e8; }
 
 /* --- Section imagery ----------------------------------------------------- */
 .story-media { position: relative; }
@@ -608,6 +653,22 @@
 .gallery-card-index { transition: color 260ms var(--motion-ease); }
 .gallery-card:hover .gallery-card-index { color: #f0d9b4; }
 
+/* Short viewports (small laptops, split screens) need the sequences compacted
+   so nothing is cut off and no band of empty colour is left behind. */
+@media (max-height: 720px) and (min-width: 761px) {
+  .journey-caption { padding-top: 20vh; }
+  .journey-title { font-size: clamp(26px, 3.4vw, 38px); }
+  .gallery-stage { padding-block: 92px 60px; }
+  .gallery-intro { top: 26px; }
+  .gallery-intro h2 { font-size: clamp(20px, 2.2vw, 30px); margin: 6px 0 4px; }
+  .gallery-card { width: min(22vw, 26vh, 260px); }
+  .gallery-card h3 { font-size: 17px; margin: 4px 0 5px; }
+  .gallery-card p { font-size: 10.5px; line-height: 1.45; }
+  .gallery-card figcaption { padding-top: 10px; }
+  .gallery-outro { min-height: min(70svh, 480px); }
+  .process { padding-block: 72px; }
+}
+
 /* --- Responsive ---------------------------------------------------------- */
 @media (max-width: 1100px) {
   .process-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 40px; }
@@ -633,10 +694,15 @@
   .trace-lookup-card { grid-template-columns: 1fr; }
   .scan-frame { max-width: 260px; margin-inline: auto; }
   .footer-particles { display: none; }
-  .gallery-stage { gap: 22px; padding-block: 70px 44px; }
-  .gallery-track { height: 280vh; }
+  .gallery-stage { padding-block: 96px 62px; }
+  .gallery-track { height: 200vh; }
   .gallery-card { width: 74vw; }
   .gallery-card-end { width: 72vw; }
+  .gallery-intro { top: 28px; }
+  .gallery-outro { min-height: auto; padding-block: 56px; }
+  .gallery-outro-inner { grid-template-columns: 1fr; gap: 22px; text-align: left; }
+  .gallery-outro-mark { width: 66px; }
+  .gallery-outro-actions { flex-wrap: wrap; gap: 16px; }
   .story-inner { grid-template-columns: 1fr; gap: 36px; }
   .story-media { max-width: 300px; }
   .trace-promo { flex-wrap: wrap; }
