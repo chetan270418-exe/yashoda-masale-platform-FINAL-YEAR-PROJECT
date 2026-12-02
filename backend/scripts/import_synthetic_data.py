@@ -157,9 +157,9 @@ def import_catalog(session: Session, package: Path) -> dict[str, str]:
                     "id": uid("PLI:" + variant_id + ":" + list_name),
                     "price_list_id": price_lists[list_name].id,
                     "variant_id": variants[variant_id],
-                    "price": (
-                        Decimal(row["list_price_inr"]) * Decimal(factor)
-                    ).quantize(Decimal("0.01")),
+                    "price": (Decimal(row["list_price_inr"]) * Decimal(factor)).quantize(
+                        Decimal("0.01")
+                    ),
                 }
             )
 

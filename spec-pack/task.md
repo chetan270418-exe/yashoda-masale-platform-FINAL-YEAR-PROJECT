@@ -5,16 +5,16 @@ Rule: every task ends with tests, a reviewed PR and a `memory.md` update.
 
 ## M0 — Requirements (Weeks 1–2)
 - [ ] T-001 (All) Meet sponsor, record workflow, products, price rules, quality checks, dealers. Get sponsor letter.
-- [ ] T-002 (M4) Write PRD and SRS draft from `prd.md`.
+- [x] T-002 (M4) Write PRD and SRS draft from `prd.md`.
 - [x] T-003 (M3) Write synthetic-data assumptions (seasonality, festivals, noise, seed).
-- [ ] T-004 (All) User stories and acceptance criteria per role. Create backlog board.
+- [x] T-004 (All) User stories and acceptance criteria per role. Create backlog board.
 **Done when:** PRD/SRS approved by guide; backlog on a board.
 
 ## M1 — Design (Weeks 3–4)
 - [ ] T-010 (M1) Figma tokens, components and the key flows from `ui-pages.md`.
-- [ ] T-011 (M2) ER diagram, data dictionary, table list.
-- [ ] T-012 (M2) API contract (OpenAPI skeleton) for auth, products, orders, inventory.
-- [ ] T-013 (M4) Architecture diagram, DFD level 0 and 1, use-case diagram.
+- [x] T-011 (M2) ER diagram, data dictionary, table list.
+- [x] T-012 (M2) API contract (OpenAPI skeleton) for auth, products, orders, inventory.
+- [x] T-013 (M4) Architecture diagram, DFD level 0 and 1, use-case diagram.
 **Done when:** design review passed; API contract frozen for v1.
 
 ## M2 — Foundation (Weeks 5–6)
