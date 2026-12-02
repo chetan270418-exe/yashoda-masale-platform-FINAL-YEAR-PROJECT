@@ -5,6 +5,10 @@
 - The homepage hero and sign-in/register image use `next/image`, responsive `sizes`, and a local source. The homepage hero is marked `priority`; other pages avoid remote font requests.
 - Product artwork has a CSS fallback, so missing API image URLs do not trigger failed external requests.
 - Charts, tables and filters are rendered from the data already returned by the backend; the frontend adds no charting dependency.
+- The motion system adds **no dependency**: scroll scrubbing, reveals, text splits, magnetic pointers and the particle field are built on `requestAnimationFrame`, `IntersectionObserver` and Canvas 2D.
+- Scroll scrubbing writes the progress to CSS custom properties instead of re-rendering React. Only the chapter index is React state, so a full pass through the six-chapter sequence causes six renders, not six hundred.
+- The particle canvas pauses when it leaves the viewport or the tab is hidden, caps the device pixel ratio at 2, and paints a single static frame when reduced motion is requested.
+- Pointer-only effects (magnetic buttons, hero depth) are disabled on coarse pointers.
 - Production build route output is summarized in [TESTING_REPORT.md](TESTING_REPORT.md).
 
 ## Asset limitation

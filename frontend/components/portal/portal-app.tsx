@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, ArrowUpRight, Boxes, ChartNoAxesCombined, ClipboardList, FileText, Factory, LayoutDashboard, LogOut, MessageCircle, PackageSearch, ScanLine, ShoppingBasket, Sparkles, Truck, Warehouse } from "lucide-react";
+import { Activity, ArrowUpRight, Boxes, ChartNoAxesCombined, ClipboardList, FileText, Factory, LayoutDashboard, LogOut, MessageCircle, PackageSearch, ScanLine, ShieldAlert, ShoppingBasket, Sparkles, Truck, Warehouse } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useAuth } from "@/components/providers";
 import { LoadingState } from "@/components/api-feedback";
@@ -55,10 +55,10 @@ export function PortalApp() {
   useEffect(() => { if (user && key !== "home" && !nav.some(item => item.href === pathname)) router.replace("/portal"); }, [user, key, nav, pathname, router]);
 
   if (loading || !user) return <div className="portal-loading"><LoadingState label={loading ? "Opening your secure workspace" : "Taking you to sign in"}/></div>;
-  if (!activePage || (key !== "home" && !nav.some(item => item.href === pathname))) return <div className="portal-loading"><LoadingState label="Opening your workspace"/></div>;
+  if (!activePage || (key !== "home" && !nav.some(item => item.href === pathname))) return <div className="portal-loading"><div className="state-card state-error" role="alert"><ShieldAlert size={20}/><div><strong>This area is not part of your role.</strong><p>Your workspace only shows the sections your account is allowed to open. Use the menu on the left to continue.</p></div></div></div>;
 
   return <div className="portal-layout"><aside className="portal-sidebar"><Link className="portal-brand" href="/"><strong>YASHODA MASALE</strong><small>SPICECHAIN WORKSPACE</small></Link><div className="portal-role-label">{role} workspace</div><nav className="portal-nav" aria-label="Workspace navigation">{nav.map(item => { const Icon = item.icon; const current = item.href === "/portal" ? key === "home" : item.href === pathname; return <Link key={item.href} href={item.href} aria-current={current ? "page" : undefined}><Icon size={16}/><span>{item.label}</span></Link>; })}</nav><button className="portal-logout" onClick={() => { logout(); router.replace("/"); }}><LogOut size={15}/> Sign out</button></aside>
-    <section className="portal-main"><div className="portal-topbar"><div><small>SpiceChain workspace / {role}</small><strong>{activePage.title}</strong></div><div className="portal-profile"><span className="profile-avatar" aria-hidden="true">{user.full_name.trim().charAt(0).toUpperCase()}</span><div><b>{user.full_name}</b><small>{user.role_name}</small></div><Link className="portal-exit" href="/" aria-label="Return to storefront"><ArrowUpRight size={16}/></Link></div></div><div className="portal-content"><div className="portal-heading"><div><h1>{activePage.title}</h1><p>{activePage.subtitle}</p></div></div>
+    <section className="portal-main"><div className="portal-topbar"><div><small>SpiceChain workspace / {role}</small><strong>{activePage.title}</strong></div><div className="portal-profile"><span className="demo-badge" title="This workspace reads synthetic seeded data, not live sponsor records.">Demo data</span><span className="profile-avatar" aria-hidden="true">{user.full_name.trim().charAt(0).toUpperCase()}</span><div><b>{user.full_name}</b><small>{user.role_name}</small></div><Link className="portal-exit" href="/" aria-label="Return to storefront"><ArrowUpRight size={16}/></Link></div></div><div className="portal-content"><div className="portal-heading"><div><h1>{activePage.title}</h1><p>{activePage.subtitle}</p></div></div>
       {key === "home" && <Overview role={role}/>}
       {key === "analytics" && <AnalyticsPanel/>}
       {key === "materials" && <ProcurementPanel/>}

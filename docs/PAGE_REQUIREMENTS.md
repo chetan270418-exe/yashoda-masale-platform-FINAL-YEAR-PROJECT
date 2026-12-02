@@ -2,7 +2,10 @@
 
 | Route | Purpose / core UI | API dependency | Status |
 | --- | --- | --- | --- |
-| `/` | Cinematic hero, story, product preview, traceability CTA | Product list | Implemented |
+| `/` | Cinematic hero, word-by-word headline, pinned six-chapter SpiceChain sequence, process rail, story, product preview, traceability CTA | Product list | Implemented |
+| `/` (sequence) | Sticky six-chapter scroll sequence: lot, grind, check, release, pack, kitchen. Each chapter caption describes backend behaviour | None, the copy is static and verified against the backend | Implemented |
+| `/` (gallery) | Sticky horizontal gallery: vertical scroll drives a rail of photographic cards, ending in a browse call to action | None | Implemented |
+| `/` (process rail) | Four checkpoints between the lot and the kitchen, revealed on scroll | None | Implemented |
 | `/shop` | Search, category filter, product cards, role-resolved price | Products/categories | Implemented |
 | `/products/[id]` | Product detail and active variant selection | Product detail | Implemented |
 | `/cart` | Quantity edits, current-price refresh and order placement | Products, auth, orders | Implemented |

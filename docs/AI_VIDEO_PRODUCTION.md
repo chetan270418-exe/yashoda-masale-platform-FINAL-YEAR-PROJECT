@@ -42,3 +42,12 @@ Use a light, original instrumental with quiet kitchen ambience. Keep speech inte
 ## Integration
 
 Place approved media under `frontend/public/videos/` and a poster under `frontend/public/images/`. Load below-fold/story media lazily. For the hero, serve a local poster first and avoid a large video download on mobile or reduced-motion settings. Add captions when speech is present.
+
+## Generation status and the H3 prompt
+
+A MiniMax-H3 text-to-video prompt for this concept, with the model, duration, resolution and
+ratio settled, is kept in [FRAMES_AND_VIDEO_PROMPTS.md](FRAMES_AND_VIDEO_PROMPTS.md). No video
+has been generated: the generation is a charged action and no confirmation was given, and the
+image connector separately rejected the six photographic frame requests with HTTP 402 because no
+purchased credits were available. The homepage therefore ships with a still hero image and a
+locally drawn scroll sequence instead, and the video stays a documented production brief.

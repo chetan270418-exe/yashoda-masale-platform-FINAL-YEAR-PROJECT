@@ -91,6 +91,14 @@ Rule: every task ends with tests, a reviewed PR and a `memory.md` update.
 - [x] T-111 (All) Rehearse the demo story and mock viva (every member explains every module).
 - [x] T-112 (M4) Release tag, README, change log.
 
+## M12 — Motion and polish (Week 25)
+- [x] T-120 (M1) Dependency-free motion system: scroll timeline, in-view reveals, split text, particle field, reduced-motion fallback, unit tested.
+- [x] T-121 (M1) Cinematic six-chapter homepage sequence with pinned scroll storytelling (lot, grind, check, release, pack, kitchen).
+- [x] T-122 (M1) Sitewide motion pass: opening loader, route wipe, hero depth, magnetic CTA, navigation underline, bag badge, product micro-interactions, trace scan frame and timeline, footer closing reveal. Demo-data badge and explicit no-permission state added to the role workspace.
+- [x] T-125 (M1) Real brand assets and a second sequence: the supplied Yashoda Masale logo with a transparent background wired into the header, footer, loader and concept pack; photographic frames behind the six-chapter sequence; a pinned horizontal gallery lower on the page; photography added to the story, promo and closing sections; micro-animation polish.
+- [ ] T-123 (M1) Photographic scroll-sequence frames and the H3 brand film. Blocked: image generation was rejected with HTTP 402 (no purchased credits) and video generation is a charged action.
+- [ ] T-124 (M1) Authentic Yashoda packshot and logo to replace the clearly labelled concept packaging. Blocked on the sponsor.
+
 ## Always on (every week)
 - [ ] Weekly integration demo of a working increment.
 - [ ] Pull request reviews done within 24 hours.

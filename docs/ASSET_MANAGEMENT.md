@@ -7,5 +7,50 @@
 | Product illustration | Inline CSS in product components | Created in code; no external image | Fallback when API has no product image | Vector-like CSS, no image request |
 | Fonts | System stack in `frontend/app/globals.css` | Installed operating system fonts | UI and editorial typography | No remote font request or font license dependency |
 | QR image | Generated at runtime by `qrcode.react` from the one-time API token | Backend-issued token | Staff printing flow | SVG; no QR image is stored in the repo |
+| Brand logo | `frontend/public/brand/yashoda-masale-logo.png` | Supplied by the project owner (the real Yashoda Masale mark) | Header seal, footer seal, opening loader, concept pack | Original 1536×1024 PNG with the black background removed to a transparent PNG by the background-removal tool. 810 KB source; served through `next/image` |
+| Journey spice frames | `frontend/public/images/journey/*.jpg` | Pexels free-licence stock, stored locally | One photographic frame per chapter of the opening sequence | 1600×900 JPEG, 146–339 KB each, served through `next/image` at quality 72 |
+| Gallery photographs | `frontend/public/images/gallery/*.jpg` | Pexels and Unsplash free-licence stock, stored locally | The horizontal gallery sequence | 1200×1500 JPEG, 231–489 KB each, served through `next/image` |
+| Story photograph | `frontend/public/images/story/story-01-wooden-spoons.jpg` | Pexels free-licence stock, stored locally | Arch-masked image in the brand story section | 1200×1500 JPEG, 384 KB, served through `next/image` |
+| Promotional photographs | `frontend/public/images/promo/*.jpg` | Pexels free-licence stock, stored locally | Trace-a-batch promo image and the closing band backdrop | 1200×900 and 1600×900 JPEG, 216–437 KB, served through `next/image` |
+| Journey spice glyphs | Inline SVG in `frontend/components/cinematic/spice-journey.tsx` | Drawn in code for this project | Chilli, pod, seed, star, bark and leaf shapes in the scroll sequence | Vector, no image request, no external licence |
+| Concept packaging illustration | Inline SVG in `frontend/components/cinematic/spice-journey.tsx` | Drawn in code; **concept artwork, not a real pack** | Fifth chapter of the homepage sequence | Labelled "Concept packaging" on screen until the sponsor packshot is supplied |
+| Scan frame pattern | Inline SVG in `frontend/components/cinematic/scan-frame.tsx` | Drawn in code | Decorative frame on the batch-trace lookup | Decorative only, **not a scannable QR code**; the real lookup uses the text field |
+| Scroll-sequence frames (AI) | `frontend/public/images/journey/` | Prompts in [FRAMES_AND_VIDEO_PROMPTS.md](FRAMES_AND_VIDEO_PROMPTS.md) | Optional AI-generated alternative to the stock frames | Not generated: image generation was rejected with HTTP 402 (no purchased credits). The stock frames above are used instead |
+| Brand video (planned) | `frontend/public/videos/` | Prompt in [FRAMES_AND_VIDEO_PROMPTS.md](FRAMES_AND_VIDEO_PROMPTS.md) | Homepage brand film | Not generated: video generation is a paid action and was not funded |
 
-External product images use the API-provided image URL when present; they are not copied or permanently hotlinked from arbitrary sources by this frontend. No video or stock image was generated/downloaded.
+External product images use the API-provided image URL when present; they are not copied or permanently hotlinked from arbitrary sources by this frontend.
+
+## Photography licences
+
+Every downloaded photograph was chosen from a source with a free commercial licence (Pexels or
+Unsplash) and is stored in the repository, so nothing is hotlinked at runtime. Paywalled stock
+(iStock, Alamy, Shutterstock, Getty) was rejected during the search and none of it was used.
+
+| Local file | Source page | Licence |
+| --- | --- | --- |
+| `journey/journey-01-whole-spices.jpg` | https://www.pexels.com/photo/spices-on-a-dark-background-5741508/ | Pexels licence |
+| `journey/journey-02-spice-table.jpg` | https://www.pexels.com/photo/assorted-spices-on-the-table-5740375/ | Pexels licence |
+| `journey/journey-03-dark-spices.jpg` | https://www.pexels.com/search/whole%20spices/ (photo 5741507) | Pexels licence |
+| `journey/journey-04-powders.jpg` | https://www.pexels.com/search/powdered%20spices/ (photo 31280796) | Pexels licence |
+| `journey/journey-05-bowls-cinnamon.jpg` | https://www.pexels.com/photo/assorted-spices-in-bowls-with-cinnamon-sticks-32281706/ | Pexels licence |
+| `journey/journey-06-wooden-surface.jpg` | https://www.pexels.com/search/spices/ (photo 30296301) | Pexels licence |
+| `gallery/gallery-01-colourful-bowls.jpg` | https://www.pexels.com/photo/vibrant-moroccan-spices-in-colorful-bowls-31116539/ | Pexels licence |
+| `gallery/gallery-02-black-bowls.jpg` | https://www.pexels.com/search/spices/ (photo 32281630) | Pexels licence |
+| `gallery/gallery-03-ceramic-bowls.jpg` | https://www.pexels.com/photo/assorted-spices-near-white-ceramic-bowls-678414/ | Pexels licence |
+| `gallery/gallery-04-market-stall.jpg` | https://unsplash.com/photos/spices-are-displayed-in-a-market-stall-jaQdGWNJ2WA | Unsplash licence |
+| `gallery/gallery-05-single-spoon.jpg` | https://www.pexels.com/photo/spices-on-a-wooden-spoon-10458248/ | Pexels licence |
+| `story/story-01-wooden-spoons.jpg` | https://www.pexels.com/photo/close-up-photograph-of-wooden-spoons-with-spices-6245955/ | Pexels licence |
+| `story/story-02-spice-spoons.jpg` | https://www.pexels.com/photo/spices-on-wooden-spoons-9575086/ | Pexels licence |
+| `promo/promo-01-dark-array.jpg` | https://www.pexels.com/photo/colorful-array-of-spices-on-dark-background-2802527/ | Pexels licence |
+| `promo/promo-02-table-spoons.jpg` | https://www.pexels.com/photo/spices-on-tablespoons-4589161/ | Pexels licence |
+| `promo/promo-03-cooked-table.jpg` | https://www.pexels.com/photo/cooked-food-on-the-table-8983398/ | Pexels licence |
+
+These photographs show generic spices. They are **not** Yashoda Masale products and the pages
+that use them say so on screen.
+
+## What was not generated
+
+An AI image-generation request for six photographic frames was submitted on 2026-12-02 and every
+request was rejected with HTTP 402 because no purchased credits were available; the rejection log
+is kept in [FRAMES_AND_VIDEO_PROMPTS.md](FRAMES_AND_VIDEO_PROMPTS.md). The stock frames above
+fill that role instead.
