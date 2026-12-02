@@ -87,7 +87,18 @@ The vertical scroll drives a horizontal rail of photographic cards, so the page 
 filmstrip. It uses the same scrubbed-progress mechanism as the opening sequence: the scroll
 offset is converted into a pixel shift on the rail, which is written to a custom property so
 the rail never re-renders React. The rail ends with a "browse the collection" card instead of
-a hard stop.
+a hard stop, and a closing panel follows the pinned stage so the section never ends on an
+empty band of colour.
+
+**Two traps worth remembering:**
+
+1. **`overflow: hidden` on the section silently breaks the sticky stage.** It turns the section
+   into a scroll container, the pinned stage stops being pinned, and the user scrolls past a
+   tall empty band while the rail keeps moving. The horizontal clipping belongs on the stage,
+   never on the section that owns it.
+2. **A sticky section always has a run-out.** The stage is one viewport tall, so the last
+   viewport of the section is the stage scrolling away. Fill it — the gallery does it with a
+   closing panel; do not leave it as bare colour.
 
 ---
 
