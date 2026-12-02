@@ -3,6 +3,19 @@
 **Run date:** 2026-12-02<br>
 **Scope:** Frontend milestone work, T-044 inventory read API additions, and the motion system
 
+## Backend checks
+
+| Check | Result |
+| --- | --- |
+| `python -m pytest -q` from `backend/` | **475 passed, 6 skipped** in 124 s |
+| `python -m ruff check .` from `backend/` | **All checks passed** |
+| `python -m alembic current` from `backend/` | `0009_order_hardening_invoices (head)` |
+
+> Correction: an earlier revision of this report said no Python interpreter, `pytest` or `ruff`
+> was available in the environment. That was wrong — Python 3.11 with the full backend
+> toolchain is installed. The backend suite has now been run end to end against PostgreSQL 18
+> and passes.
+
 ## Frontend checks
 
 | Check | Result |

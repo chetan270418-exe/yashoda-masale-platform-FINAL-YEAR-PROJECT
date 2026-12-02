@@ -39,7 +39,7 @@ Rule: every task ends with tests, a reviewed PR and a `memory.md` update.
 - [x] T-041 (M2) FEFO selector and reservation service (transactional).
 - [x] T-042 (M2) Expiry and low-stock alert queries.
 - [x] T-043 (M2) Adjustments with reason and audit.
-- [ ] T-044 (M1) Warehouse screens: inventory, ledger, expiry, adjustments.
+- [x] T-044 (M1) Warehouse screens: inventory, ledger, expiry, adjustments.
 - [x] T-045 (M4) Concurrency test: two orders, one unit left. FEFO tests. Held-batch tests.
 **Done when:** no overselling in the concurrency test; FEFO tests pass.
 
@@ -98,6 +98,7 @@ Rule: every task ends with tests, a reviewed PR and a `memory.md` update.
 - [x] T-125 (M1) Real brand assets and a second sequence: the supplied Yashoda Masale logo with a transparent background wired into the header, footer, loader and concept pack; photographic frames behind the six-chapter sequence; a pinned horizontal gallery lower on the page; photography added to the story, promo and closing sections; micro-animation polish.
 - [ ] T-123 (M1) Photographic scroll-sequence frames and the H3 brand film. Blocked: image generation was rejected with HTTP 402 (no purchased credits) and video generation is a charged action.
 - [ ] T-124 (M1) Authentic Yashoda packshot and logo to replace the clearly labelled concept packaging. Blocked on the sponsor.
+- [x] T-126 (M1) Full local stack with synthetic data: demo accounts for every role, a PostgreSQL importer for the synthetic dataset package, and a local run guide. Backend 475 tests pass and ruff is clean.
 
 ## Always on (every week)
 - [ ] Weekly integration demo of a working increment.
