@@ -2,6 +2,7 @@
 
 import uuid
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -12,9 +13,13 @@ from app.core.db import get_db
 from app.inventory import service
 from app.inventory.schemas import (
     ExpiryAlertResponse,
+    InventoryBatchOptionListResponse,
+    InventoryBalanceListResponse,
     LowStockAlertResponse,
     StockAdjustmentRequest,
     StockAdjustmentResponse,
+    StockMovementListResponse,
+    WarehouseRead,
 )
 
 router = APIRouter(prefix="/api/v1/inventory", tags=["inventory"])
@@ -22,6 +27,72 @@ router = APIRouter(prefix="/api/v1/inventory", tags=["inventory"])
 # Singletons to prevent FastAPI dependency re-instantiation / Ruff B008 warnings
 require_inventory_reader = require_roles("owner", "warehouse", "factory")
 require_inventory_adjuster = require_roles("owner", "warehouse")
+
+
+@router.get("/warehouses", response_model=list[WarehouseRead])
+def list_warehouses(
+    include_inactive: bool = Query(False, description="Include inactive warehouse records"),
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_inventory_reader),
+) -> list[WarehouseRead]:
+    """List named warehouses for authenticated inventory screens."""
+    return service.list_warehouses(db, include_inactive=include_inactive)
+
+
+@router.get("", response_model=InventoryBalanceListResponse)
+def list_inventory(
+    warehouse_id: uuid.UUID | None = Query(None),
+    batch_id: uuid.UUID | None = Query(None),
+    variant_id: uuid.UUID | None = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_inventory_reader),
+) -> InventoryBalanceListResponse:
+    """List paginated inventory balances with FEFO-relevant batch fields."""
+    return service.list_inventory_balances(
+        db,
+        warehouse_id=warehouse_id,
+        batch_id=batch_id,
+        variant_id=variant_id,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/movements", response_model=StockMovementListResponse)
+def list_inventory_movements(
+    warehouse_id: uuid.UUID | None = Query(None),
+    batch_id: uuid.UUID | None = Query(None),
+    movement_type: Literal[
+        "receipt", "reserve", "release", "dispatch", "adjustment_in", "adjustment_out"
+    ]
+    | None = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_inventory_reader),
+) -> StockMovementListResponse:
+    """List the append-only stock ledger, newest first, with optional filters."""
+    return service.list_stock_movements(
+        db,
+        warehouse_id=warehouse_id,
+        batch_id=batch_id,
+        movement_type=movement_type,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/adjustment-options", response_model=InventoryBatchOptionListResponse)
+def list_adjustment_options(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_inventory_reader),
+) -> InventoryBatchOptionListResponse:
+    """List actual production batches with product labels for adjustment forms."""
+    return service.list_inventory_adjustment_options(db, limit=limit, offset=offset)
 
 
 @router.get("/alerts/expiry", response_model=ExpiryAlertResponse)

@@ -1,0 +1,16 @@
+# Frontend performance notes
+
+## Applied
+
+- The homepage hero and sign-in/register image use `next/image`, responsive `sizes`, and a local source. The homepage hero is marked `priority`; other pages avoid remote font requests.
+- Product artwork has a CSS fallback, so missing API image URLs do not trigger failed external requests.
+- Charts, tables and filters are rendered from the data already returned by the backend; the frontend adds no charting dependency.
+- Production build route output is summarized in [TESTING_REPORT.md](TESTING_REPORT.md).
+
+## Asset limitation
+
+`frontend/public/images/cinematic-spices.png` is 2,249,558 bytes (about 2.25 MB). The built-in Next image optimizer serves responsive optimized output at runtime, but the original source remains PNG. Attempting a local WebP conversion failed because Windows Application Control blocked Sharp's native module. No unmeasured transfer-size savings are claimed, and no external image-conversion service or package was used.
+
+## Measurement limits
+
+No browser performance trace, Lighthouse report, or real-device measurement was captured in this session. Measure the deployed site on representative mobile and desktop devices before treating these implementation notes as performance scores.

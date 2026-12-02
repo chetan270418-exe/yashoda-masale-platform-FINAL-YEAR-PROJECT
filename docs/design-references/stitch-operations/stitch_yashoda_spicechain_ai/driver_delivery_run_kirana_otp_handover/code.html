@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+
+<html class="h-full" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Playfair+Display:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "primary-container": "#7a2e1d", "primary": "#5c1809", "on-primary-fixed-variant": "#7a2e1d", "on-secondary": "#ffffff", "surface-bright": "#fff8f5", "inverse-surface": "#392e25", "on-secondary-container": "#661f00", "on-primary": "#ffffff", "tertiary-container": "#00522c", "surface-tint": "#994532", "on-primary-container": "#ff9a83", "surface-container-high": "#f8e5d6", "on-primary-fixed": "#3d0600", "outline-variant": "#dbc1bb", "on-secondary-fixed": "#380d00", "on-error": "#ffffff", "on-tertiary-fixed-variant": "#00522c", "tertiary-fixed-dim": "#88d7a1", "on-tertiary-fixed": "#00210f", "inverse-on-surface": "#ffeee1", "surface": "#fff8f5", "surface-container-lowest": "#ffffff", "surface-dim": "#e9d7c8", "secondary": "#a53c09", "secondary-fixed-dim": "#ffb59a", "primary-fixed-dim": "#ffb4a3", "outline": "#88726d", "tertiary-fixed": "#a4f4bc", "secondary-container": "#fc7b47", "on-tertiary": "#ffffff", "on-error-container": "#93000a", "surface-variant": "#f2dfd1", "error": "#ba1a1a", "on-tertiary-container": "#77c591", "surface-container-low": "#fff1e8", "primary-fixed": "#ffdad2", "on-surface-variant": "#55423e", "error-container": "#ffdad6", "surface-container": "#feeadc", "background": "#fff8f5", "surface-container-highest": "#f2dfd1", "inverse-primary": "#ffb4a3", "on-secondary-fixed-variant": "#802a00", "secondary-fixed": "#ffdbcf", "tertiary": "#00391d", "on-surface": "#231a11", "on-background": "#231a11" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-md": "0.75rem", "space-2xl": "2rem", "space-lg": "1rem", "space-xs": "0.25rem", "gutter-tablet": "1.25rem", "margin-tablet": "1.5rem", "space-xl": "1.5rem", "margin": "1rem", "gutter-desktop": "1.5rem", "space-sm": "0.5rem", "margin-desktop": "2rem", "gutter": "1rem" }, "fontFamily": { "display-lg-mobile": ["Playfair Display"], "title-lg": ["Inter"], "body-base": ["Inter"], "headline-sm": ["Playfair Display"], "title-md": ["Inter"], "label-xs": ["Inter"], "headline-md": ["Playfair Display"], "display-lg": ["Playfair Display"], "data-mono": ["Inter"], "body-sm": ["Inter"], "label-md": ["Inter"] }, "fontSize": { "display-lg-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.01em", "fontWeight": "700" }], "title-lg": ["18px", { "lineHeight": "26px", "fontWeight": "600" }], "body-base": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }], "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "600" }], "label-xs": ["11px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "display-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "data-mono": ["14px", { "lineHeight": "20px", "fontWeight": "500" }], "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-md": ["13px", { "lineHeight": "18px", "fontWeight": "500" }] } } } }</script><style>@layer base{html,body{margin:0;padding:0;min-height:100%;background-color:#fff8f5;color:#231a11;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface text-on-surface font-body-base flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(57,46,37,0.06)]"><div class="h-20 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm min-w-0 flex-1"><div class="flex flex-col justify-center min-w-0"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-primary text-[18px]">local_shipping</span><span class="font-label-xs text-label-xs uppercase tracking-wider text-primary font-bold truncate">Van 3 • Hyperlocal Run</span></div><h1 class="font-title-md text-title-md text-on-surface truncate">Active Stop</h1></div></div><div class="flex items-center gap-space-sm shrink-0"><div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high"><span class="w-2 h-2 rounded-full bg-tertiary animate-pulse"></span><span class="font-data-mono text-label-xs font-semibold text-on-surface tracking-tight">MH-19-CV-4421</span></div><button aria-label="GPS Navigation Active" class="w-11 h-11 flex items-center justify-center rounded-lg bg-surface-container text-primary hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined text-[22px]">near_me</span></button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-20 pb-28 px-margin bg-surface"><div class="flex flex-col w-full gap-space-lg">
+<!-- Driver & Manifest Micro-Header Banner -->
+<div class="bg-surface-container-high rounded-xl p-space-md shadow-sm flex items-center justify-between">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-10 h-10 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[24px]">local_shipping</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-data-mono text-label-xs text-primary font-bold tracking-wider">#DSP-2024-884</span>
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span>
+<span class="font-label-xs text-label-xs text-on-surface-variant font-medium">Pune South Cluster</span>
+</div>
+<p class="font-title-md text-title-md text-on-surface truncate">Driver: Prakash Shinde</p>
+</div>
+</div>
+<div class="text-right shrink-0">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-xs text-label-xs">
+<span class="material-symbols-outlined text-[14px]">timer</span> ETA 10:45 AM
+      </span>
+<p class="font-label-xs text-label-xs text-on-surface-variant mt-0.5">On Schedule</p>
+</div>
+</div>
+<!-- Operational KPI Metric Grid -->
+<div class="grid grid-cols-3 gap-space-sm">
+<div class="bg-surface-container rounded-xl p-space-md flex flex-col items-center justify-center text-center shadow-sm">
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase tracking-wider mb-1">Total Manifest</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">23 <span class="font-body-sm text-body-sm text-on-surface-variant font-normal">ctn</span></span>
+<span class="font-label-xs text-label-xs text-outline mt-0.5">5 Kirana Stops</span>
+</div>
+<div class="bg-surface-container rounded-xl p-space-md flex flex-col items-center justify-center text-center shadow-sm">
+<span class="font-label-xs text-label-xs text-tertiary uppercase tracking-wider mb-1">Delivered</span>
+<span class="font-headline-sm text-headline-sm text-tertiary font-bold">11 <span class="font-body-sm text-body-sm text-on-surface-variant font-normal">ctn</span></span>
+<div class="w-full bg-surface-dim rounded-full h-1.5 mt-1 overflow-hidden">
+<div class="bg-tertiary h-full rounded-full" style="width: 48%;"></div>
+</div>
+</div>
+<div class="bg-surface-container rounded-xl p-space-md flex flex-col items-center justify-center text-center shadow-sm">
+<span class="font-label-xs text-label-xs text-secondary uppercase tracking-wider mb-1">Remaining</span>
+<span class="font-headline-sm text-headline-sm text-secondary font-bold">12 <span class="font-body-sm text-body-sm text-on-surface-variant font-normal">ctn</span></span>
+<span class="font-label-xs text-label-xs text-secondary font-semibold mt-0.5">3 Drops left</span>
+</div>
+</div>
+<!-- Cargo Bay & Telemetry Pill Bar -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex items-center justify-between shadow-sm">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[16px]">thermostat</span>
+</div>
+<div>
+<div class="font-data-mono text-label-xs font-semibold text-on-surface">24.2°C • 54% RH</div>
+<div class="font-label-xs text-label-xs text-tertiary flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">verified</span> FEFO Dry Spice Safe
+        </div>
+</div>
+</div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high">
+<span class="material-symbols-outlined text-secondary text-[15px]">radar</span>
+<span class="font-label-xs text-label-xs text-on-surface font-semibold">Swargate Geofence (180m)</span>
+</div>
+</div>
+<!-- ACTIVE STOP CARD (Priority Focus) -->
+<div class="bg-primary-container text-on-primary rounded-xl p-space-xl shadow-md relative overflow-hidden">
+<!-- Decorative Warm Accent Glow -->
+<div class="absolute -right-12 -top-12 w-44 h-44 rounded-full bg-secondary-container/20 blur-2xl pointer-events-none"></div>
+<!-- Top Badge Row -->
+<div class="flex items-center justify-between mb-space-md relative z-10">
+<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-bright text-primary font-bold shadow-sm">
+<span class="w-2.5 h-2.5 rounded-full bg-primary animate-ping"></span>
+<span class="font-label-xs text-label-xs uppercase tracking-wider">STOP #3 • IN DELIVERY</span>
+</div>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary font-label-xs text-label-xs font-semibold shadow-sm">
+<span class="material-symbols-outlined text-[14px]">lock</span> Handover OTP Locked
+      </span>
+</div>
+<!-- Store Profile & Contact -->
+<div class="relative z-10 mb-space-lg">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="min-w-0">
+<h2 class="font-headline-sm text-headline-sm text-on-primary font-bold leading-tight">Maheshwari Supermarket</h2>
+<p class="font-body-sm text-body-sm text-on-primary-container flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[16px] text-on-primary-container">location_on</span>
+            Shop 14, Swargate Market Yard, Pune
+          </p>
+</div>
+<a aria-label="Call Store Owner" class="w-11 h-11 rounded-lg bg-surface-bright text-primary flex items-center justify-center shrink-0 shadow-sm active:scale-95 transition-transform" href="tel:+919822014829">
+<span class="material-symbols-outlined text-[22px]">call</span>
+</a>
+</div>
+<div class="mt-2 flex items-center gap-2 font-label-xs text-label-xs text-on-primary-container">
+<span>Proprietor: <strong class="text-on-primary">Ramesh Maheshwari</strong></span>
+<span>•</span>
+<span class="font-data-mono">+91 98220 14829</span>
+</div>
+</div>
+<!-- Consignment Details -->
+<div class="bg-primary/50 backdrop-blur-md rounded-xl p-space-md mb-space-lg relative z-10">
+<div class="flex items-center justify-between mb-2">
+<span class="font-data-mono text-label-xs font-semibold text-on-primary-container tracking-wider">ORDER #ORD-KRN-9412</span>
+<span class="font-label-xs text-label-xs font-bold text-tertiary-fixed bg-tertiary/40 px-2 py-0.5 rounded-md">B2B Credit Approved</span>
+</div>
+<div class="space-y-1.5 font-body-sm text-body-sm text-on-primary">
+<div class="flex justify-between items-center">
+<span class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span>
+            Special Malvani Masale (100g x 48)
+          </span>
+<span class="font-data-mono font-semibold">4 Ctns</span>
+</div>
+<div class="flex justify-between items-center">
+<span class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span>
+            Kanda Lasun Masale (200g x 24)
+          </span>
+<span class="font-data-mono font-semibold">3 Ctns</span>
+</div>
+<div class="flex justify-between items-center">
+<span class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span>
+            Kolhapuri Lavangi Tikhat (500g x 12)
+          </span>
+<span class="font-data-mono font-semibold">2 Ctns</span>
+</div>
+</div>
+<div class="mt-3 pt-2 flex items-center justify-between text-on-primary">
+<span class="font-label-xs text-label-xs uppercase text-on-primary-container font-semibold">Consignment Total</span>
+<span class="font-title-lg text-title-lg font-bold text-on-primary">₹25,920 <span class="font-label-xs text-label-xs text-on-primary-container font-normal">(8 Cartons)</span></span>
+</div>
+</div>
+<!-- Crate Barcode Verification Bar -->
+<div class="bg-surface-bright text-on-surface rounded-xl p-space-md mb-space-lg flex items-center justify-between shadow-sm relative z-10">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-9 h-9 rounded-lg bg-surface-container-high text-tertiary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[20px]">inventory_2</span>
+</div>
+<div class="min-w-0">
+<div class="font-title-md text-title-md text-on-surface font-bold flex items-center gap-1.5">
+            Barcode Verification
+            <span class="material-symbols-outlined text-tertiary text-[18px]">check_circle</span>
+</div>
+<p class="font-label-xs text-label-xs text-tertiary font-semibold">8 of 8 Cartons Scanned &amp; Stage-Ready</p>
+</div>
+</div>
+<button class="px-3 py-2 rounded-lg bg-surface-container text-primary font-label-xs text-label-xs font-bold hover:bg-surface-container-high transition-colors shrink-0 flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">qr_code_scanner</span> Rescan
+      </button>
+</div>
+<!-- KIRANA OTP HANDOVER INTERACTION -->
+<div class="bg-surface rounded-xl p-space-lg text-on-surface shadow-md relative z-10">
+<div class="text-center mb-space-md">
+<div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-secondary-container/20 text-secondary mb-1">
+<span class="material-symbols-outlined text-[22px]">pin</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface font-bold">Store Handover Verification OTP</h3>
+<p class="font-label-xs text-label-xs text-on-surface-variant">Ask Kirana Owner for 4-digit code displayed on their screen</p>
+</div>
+<!-- 4-Digit Display Boxes -->
+<div class="flex justify-center gap-2 mb-space-md">
+<input class="w-12 h-14 text-center font-display-lg-mobile text-display-lg-mobile font-bold text-primary bg-surface-container-low rounded-lg focus:outline-none shadow-sm cursor-default" id="otp-1" maxlength="1" readonly="" type="text" value="4"/>
+<input class="w-12 h-14 text-center font-display-lg-mobile text-display-lg-mobile font-bold text-primary bg-surface-container-low rounded-lg focus:outline-none shadow-sm cursor-default" id="otp-2" maxlength="1" readonly="" type="text" value="8"/>
+<input class="w-12 h-14 text-center font-display-lg-mobile text-display-lg-mobile font-bold text-primary bg-surface-container-low rounded-lg focus:outline-none shadow-sm cursor-default" id="otp-3" maxlength="1" readonly="" type="text" value="2"/>
+<input class="w-12 h-14 text-center font-display-lg-mobile text-display-lg-mobile font-bold text-primary bg-surface-container-low rounded-lg focus:outline-none shadow-sm cursor-default" id="otp-4" maxlength="1" readonly="" type="text" value="9"/>
+</div>
+<!-- Verification Feedback Pill -->
+<div class="flex items-center justify-center gap-1.5 py-1 px-3 rounded-full bg-surface-container-high mx-auto w-fit mb-space-lg">
+<span class="material-symbols-outlined text-tertiary text-[16px]">check_circle</span>
+<span class="font-label-xs text-label-xs font-bold text-on-surface">OTP Matched Kirana Merchant Terminal (#4829)</span>
+</div>
+<!-- Primary Action Buttons -->
+<div class="flex flex-col gap-space-sm">
+<button class="w-full py-3.5 px-4 rounded-xl bg-primary text-on-primary font-title-md text-title-md font-bold shadow-md active:scale-[0.98] transition-all flex items-center justify-center gap-2" id="btn-complete-delivery">
+<span class="material-symbols-outlined text-[20px]">thumb_up</span>
+          Confirm Delivery &amp; Sign Gate Pass
+        </button>
+<div class="flex gap-space-sm">
+<button class="flex-1 py-2.5 px-3 rounded-xl bg-surface-container-high text-on-surface font-label-md text-label-md font-semibold hover:bg-surface-dim transition-colors flex items-center justify-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]">receipt_long</span> Digital Invoice
+          </button>
+<button class="flex-1 py-2.5 px-3 rounded-xl bg-error-container text-on-error-container font-label-md text-label-md font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]">report_problem</span> Report Delay / Closed
+          </button>
+</div>
+</div>
+</div>
+</div>
+<!-- Store Front Photo Rich Card -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm">
+<div class="flex items-center justify-between mb-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]">storefront</span>
+<span class="font-title-md text-title-md text-on-surface font-semibold">Store Entrance &amp; Bay Reference</span>
+</div>
+<span class="font-label-xs text-label-xs text-on-surface-variant font-medium">Recorded 08:30 AM</span>
+</div>
+<div class="w-full h-36 rounded-lg overflow-hidden relative shadow-inner">
+<img class="w-full h-full object-cover" data-alt="A lively authentic Indian Kirana wholesale grocery storefront in Swargate Pune with sacks of traditional whole red chilies, turmeric pods, and spice boxes stacked neatly beneath an overhead tin canopy in warm morning sunlight, featuring deep terracotta, rich roasted spices, and natural warm wooden textures." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBjpYBLIzEe5XlZJpOt5ZjFFGVhPaOjOj1OcJxgFr81NztaR8h65RlRTRT2VVYEghMH0r6BBhGiRtvI3ZgNQ8pQ1sgZD1mzyBm-AQmus_IftIfPakQiUZEfGwP9xDbTyj221fwsvOJcOPZCEN522KkNu8ZvTvQ7Hx8GDcDX8O0zYHazLlwtgYdGNNS3x6enMCXs3lJj-hqMmTgZazlMqc1S1XneL-F1-35KPPxgoFM"/>
+<div class="absolute bottom-2 left-2 px-2.5 py-1 rounded-md bg-inverse-surface/80 backdrop-blur-sm text-inverse-on-surface font-label-xs text-label-xs flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">signpost</span> Side unloading bay next to Gate B
+      </div>
+</div>
+</div>
+<!-- UPCOMING ROUTE SEQUENCE QUEUE -->
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-secondary text-[20px]">alt_route</span>
+<h3 class="font-title-lg text-title-lg text-on-surface font-bold">Upcoming Manifest Queue</h3>
+</div>
+<span class="font-label-xs text-label-xs text-on-surface-variant font-semibold">2 Stops Pending</span>
+</div>
+<!-- Stop #4 Card -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm hover:shadow-md transition-shadow">
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<div class="flex items-start gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-surface-container-high text-on-surface-variant font-data-mono font-bold flex items-center justify-center shrink-0">
+            04
+          </div>
+<div>
+<h4 class="font-title-md text-title-md text-on-surface font-bold">Ganesh Provision Store</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Kothrud Depot Road, Pune</p>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface font-data-mono text-label-xs font-bold shrink-0">
+          ETA 11:30 AM
+        </span>
+</div>
+<div class="bg-surface-container-low rounded-lg p-space-sm flex items-center justify-between text-body-sm text-body-sm">
+<div class="flex items-center gap-2">
+<span class="font-data-mono text-label-xs text-primary font-bold">#KRN-9418</span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant"></span>
+<span class="text-on-surface">4 Cartons (Kanda Lasun)</span>
+</div>
+<span class="font-data-mono text-label-xs font-bold text-secondary bg-secondary-container/20 px-2 py-0.5 rounded">
+          COD: ₹12,480
+        </span>
+</div>
+</div>
+<!-- Stop #5 Card -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm hover:shadow-md transition-shadow">
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<div class="flex items-start gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-surface-container-high text-on-surface-variant font-data-mono font-bold flex items-center justify-center shrink-0">
+            05
+          </div>
+<div>
+<h4 class="font-title-md text-title-md text-on-surface font-bold">Shri Ram Kirana &amp; General</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Station Road, Chinchwad</p>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface font-data-mono text-label-xs font-bold shrink-0">
+          ETA 12:45 PM
+        </span>
+</div>
+<div class="bg-surface-container-low rounded-lg p-space-sm flex items-center justify-between text-body-sm text-body-sm">
+<div class="flex items-center gap-2">
+<span class="font-data-mono text-label-xs text-primary font-bold">#KRN-9420</span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant"></span>
+<span class="text-on-surface">12 Cartons (Assorted Bundles)</span>
+</div>
+<span class="font-data-mono text-label-xs font-bold text-tertiary bg-tertiary-fixed/40 px-2 py-0.5 rounded">
+          Prepaid Online
+        </span>
+</div>
+</div>
+</div>
+<!-- Hyperlocal Map Route Preview -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">navigation</span>
+<span class="font-title-md text-title-md text-on-surface font-semibold">Active Dispatch Corridor</span>
+</div>
+<button class="px-2.5 py-1 rounded-lg bg-primary text-on-primary font-label-xs text-label-xs font-bold flex items-center gap-1 shadow-sm">
+<span class="material-symbols-outlined text-[14px]">turn_right</span> Live Navigation
+      </button>
+</div>
+<div class="w-full h-44 rounded-lg bg-cover bg-center shadow-inner relative overflow-hidden" data-location="Swargate Market Yard, Pune, Maharashtra" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDkxz9ia4FqfLquhITBXaZOcL2LjwD0Cb957m_COK3k1aWn8_tvmIO-PaeJ9gz89TgWXPb5NVHzn7DC32ygor_ShTROoE-Ee_XNlqhGEXPvfzYVRY1VkTEsNaT1aASyml-70T21DmgP6VzVgluBa1Z_I5ulUUpzrokQNgNzOL2rGHFDP2aEAwzizAmmXnWEDByhBFVLJv5_Hk5qfwROE6K70AOmLA3qfHhzEHwaz-8')">
+<!-- Live route marker overlay -->
+<div class="absolute inset-0 bg-primary/10 flex items-center justify-center pointer-events-none">
+<div class="px-3 py-1.5 rounded-full bg-surface/95 backdrop-blur-md text-primary font-label-xs text-label-xs font-bold shadow-md flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary"></span>
+<span>Pune South Arterial: Light Traffic on Shivaji Road</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Human-in-the-Loop Safe Operating Notice -->
+<div class="p-space-md rounded-xl bg-surface-container-high text-on-surface-variant flex items-start gap-space-sm">
+<span class="material-symbols-outlined text-secondary text-[20px] shrink-0 mt-0.5">policy</span>
+<p class="font-label-xs text-label-xs leading-relaxed">
+<strong>Handover Protocol:</strong> All spice consignments require merchant OTP validation or signed physical gate pass before the van lock releases. For moisture breaches (&gt;65% RH), isolate affected cartons into Bay Compartment 2 immediately.
+    </p>
+</div>
+</div>
+<script>
+  (function() {
+    const confirmBtn = document.getElementById('btn-complete-delivery');
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', function() {
+        const originalText = confirmBtn.innerHTML;
+        confirmBtn.disabled = true;
+        confirmBtn.innerHTML = '<span class="material-symbols-outlined animate-spin text-[20px]">sync</span> Validating Gate Pass & OTP...';
+
+        setTimeout(() => {
+          confirmBtn.innerHTML = '<span class="material-symbols-outlined text-[20px]">verified</span> Handover Complete! Next Stop Loaded';
+          confirmBtn.classList.remove('bg-primary');
+          confirmBtn.classList.add('bg-tertiary', 'text-on-tertiary');
+        }, 1200);
+      });
+    }
+  })();
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface/90 backdrop-blur-xl shadow-[0_-2px_12px_rgba(57,46,37,0.08)]" data-active-classes="text-primary font-semibold"><div class="flex justify-around items-center h-16 px-space-xs"><a class="flex flex-col items-center justify-center gap-0.5 w-16 h-12 text-on-surface-variant hover:text-on-surface transition-all select-none" data-path="run-sheet" href="#"><span class="material-symbols-outlined text-[22px]">format_list_bulleted</span><span class="font-label-xs text-label-xs tracking-tight">Run Sheet</span></a><a aria-current="page" class="flex flex-col items-center justify-center gap-0.5 w-16 h-12 transition-all select-none text-primary font-semibold" data-path="active-stop" href="#"><span class="material-symbols-outlined text-[22px]">fmd_good</span><span class="font-label-xs text-label-xs tracking-tight">Active Stop</span></a><a class="flex flex-col items-center justify-center gap-0.5 w-16 h-12 text-on-surface-variant hover:text-on-surface transition-all select-none" data-path="pod-history" href="#"><span class="material-symbols-outlined text-[22px]">task_alt</span><span class="font-label-xs text-label-xs tracking-tight">POD History</span></a><a class="flex flex-col items-center justify-center gap-0.5 w-16 h-12 text-on-surface-variant hover:text-on-surface transition-all select-none" data-path="vehicle-check" href="#"><span class="material-symbols-outlined text-[22px]">checklist</span><span class="font-label-xs text-label-xs tracking-tight">Vehicle</span></a></div></nav></body></html>

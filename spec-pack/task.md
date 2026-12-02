@@ -22,7 +22,7 @@ Rule: every task ends with tests, a reviewed PR and a `memory.md` update.
 - [x] T-021 (M2) Database migrations, user and role tables, seed script skeleton.
 - [x] T-022 (M2) Login, tokens, password reset, role/permission dependencies. Audit log writer.
 - [x] T-023 (M2) Catalogue: categories, products, variants, price lists with role-based price resolver.
-- [ ] T-024 (M1) App shell, login, role-based navigation, design tokens in code.
+- [x] T-024 (M1) App shell, login, role-based navigation, design tokens in code.
 - [x] T-025 (M2/M4) Permission tests for every role on every route (matrix test).
 **Done when:** each role logs in and sees only its menu; dealer cannot read owner endpoints.
 
@@ -30,7 +30,7 @@ Rule: every task ends with tests, a reviewed PR and a `memory.md` update.
 - [x] T-030 (M2) Suppliers, raw materials, lots, receipts.
 - [x] T-031 (M2) Production plans, batches, stages, batch status machine.
 - [x] T-032 (M2) Quality parameters, quality checks, release/hold/reject.
-- [ ] T-033 (M1) Factory screens: materials, plans, batch detail, quality form.
+- [x] T-033 (M1) Factory screens: materials, plans, batch detail, quality form.
 - [x] T-034 (M4) Tests: only released batches create sellable stock.
 **Done when:** a batch goes from plan to Released and creates stock.
 
@@ -47,14 +47,14 @@ Rule: every task ends with tests, a reviewed PR and a `memory.md` update.
 - [x] T-050 (M2) Orders, items with price snapshot, state machine, idempotency.
 - [x] T-051 (M2) Reserve, pack, dispatch, cancel, return endpoints.
 - [x] T-052 (M2) Invoices, payment status records, shipments and events.
-- [ ] T-053 (M1) Store: catalogue, product, cart, checkout, my orders, tracking.
-- [ ] T-054 (M1) Partner portal: dashboard, bulk builder, repeat order, invoices.
+- [x] T-053 (M1) Store: catalogue, product, cart, checkout, my orders, tracking.
+- [x] T-054 (M1) Partner portal: dashboard, bulk builder, repeat order, invoices.
 - [x] T-055 (M4) End-to-end test: order to delivery with stock checks.
 **Done when:** consumer and dealer orders complete end to end with consistent stock.
 
 ## M6 — QR and dashboards (Week 16)
 - [x] T-060 (M2) Batch tokens, batch events, public traceability endpoint, scan log.
-- [ ] T-061 (M1) QR page, QR print, owner/warehouse/factory dashboards.
+- [x] T-061 (M1) QR page, QR print, owner/warehouse/factory dashboards.
 - [x] T-062 (M2) Sales analytics endpoints and CSV export.
 - [x] T-063 (M4) Tests: unknown token shows no record; private fields never exposed.
 **Done when:** scanning a QR shows the correct recorded events.
@@ -63,7 +63,7 @@ Rule: every task ends with tests, a reviewed PR and a `memory.md` update.
 - [x] T-070 (M3) Synthetic data generator (reproducible, labelled).
 - [x] T-071 (M3) Baseline and candidate models, chronological split, metrics saved.
 - [x] T-072 (M3) Reorder recommendations with visible inputs. Expiry-risk rules.
-- [ ] T-073 (M1) Forecast, evaluation and recommendations screens.
+- [x] T-073 (M1) Forecast, evaluation and recommendations screens.
 - [x] T-074 (M4) Tests for reorder maths and metrics code.
 **Done when:** evaluation report generated with baseline vs model.
 
@@ -72,7 +72,7 @@ Rule: every task ends with tests, a reviewed PR and a `memory.md` update.
 - [x] T-081 (M3) RAG answers with sources and "no source" fallback.
 - [x] T-082 (M3) Tool whitelist, natural-language analytics, tool run logging.
 - [x] T-083 (M3/M2) Dealer reorder draft and approve endpoints.
-- [ ] T-084 (M1) Chat UI, draft review screen, NL query screen.
+- [x] T-084 (M1) Chat UI, draft review screen, NL query screen.
 - [x] T-085 (M4) Tests: no-source refusal, permission-aware tools, draft not submitted without approval, prompt-injection attempts.
 **Done when:** the demo AI scenarios work and the refusal tests pass.
 

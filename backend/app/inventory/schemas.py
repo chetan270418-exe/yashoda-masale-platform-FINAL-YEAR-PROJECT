@@ -1,7 +1,7 @@
 """Pydantic schemas for inventory alert queries and stock adjustments."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 
@@ -103,3 +103,96 @@ class StockAdjustmentResponse(BaseModel):
     available: Decimal = Field(
         ..., description="New available stock (on_hand - reserved) after adjustment"
     )
+
+
+class WarehouseRead(BaseModel):
+    """Warehouse selector data for authenticated inventory screens."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    name: str
+    is_primary: bool
+    is_active: bool
+
+
+class InventoryBalanceItem(BaseModel):
+    """Current balance joined with its warehouse, batch and product labels."""
+
+    model_config = ConfigDict(ser_json_decimal="string")
+
+    balance_id: uuid.UUID
+    warehouse_id: uuid.UUID
+    warehouse_code: str
+    warehouse_name: str
+    warehouse_is_active: bool
+    batch_id: uuid.UUID
+    batch_code: str
+    batch_status: str
+    expiry_date: date
+    variant_id: uuid.UUID
+    sku: str
+    product_name: str
+    on_hand: Decimal
+    reserved: Decimal
+    available: Decimal
+
+
+class InventoryBalanceListResponse(BaseModel):
+    """Paginated inventory balance response."""
+
+    total: int
+    limit: int
+    offset: int
+    items: list[InventoryBalanceItem]
+
+
+class InventoryBatchOption(BaseModel):
+    """Batch labels used to select an existing production batch for an adjustment."""
+
+    batch_id: uuid.UUID
+    batch_code: str
+    batch_status: str
+    expiry_date: date
+    variant_id: uuid.UUID
+    sku: str
+    product_name: str
+
+
+class InventoryBatchOptionListResponse(BaseModel):
+    """Paginated production-batch options for inventory adjustments."""
+
+    total: int
+    limit: int
+    offset: int
+    items: list[InventoryBatchOption]
+
+
+class StockMovementItem(BaseModel):
+    """One immutable stock-ledger movement with readable record labels."""
+
+    model_config = ConfigDict(ser_json_decimal="string")
+
+    id: uuid.UUID
+    warehouse_id: uuid.UUID
+    warehouse_code: str
+    warehouse_name: str
+    batch_id: uuid.UUID
+    batch_code: str
+    movement_type: str
+    quantity: Decimal
+    reference_type: str
+    reference_id: str
+    reason_category: str | None
+    notes: str | None
+    created_at: datetime
+
+
+class StockMovementListResponse(BaseModel):
+    """Paginated, newest-first stock-movement response."""
+
+    total: int
+    limit: int
+    offset: int
+    items: list[StockMovementItem]
