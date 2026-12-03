@@ -56,7 +56,26 @@ identifier, so running it twice does not duplicate a row.
 
 ## 3. Run both servers
 
-Two separate terminals.
+Quick launch on Windows (double-click `run-app.bat` in the repo root, or run from terminal):
+
+```cmd
+run-app.bat              # prepares the database, then launches Backend (8000) and Frontend (3000)
+run-app.bat status       # ports plus a real health probe of both services
+run-app.bat stop         # kills the whole launch stack (see the note below)
+run-app.bat restart      # stop, then start again
+run-app.bat setup        # runs migrations + core seeds + frontend npm install
+run-app.bat setup-full   # setup + the synthetic dataset import
+```
+
+`run-app.bat` with no arguments is safe on a fresh clone: it checks PostgreSQL, applies any
+pending migrations and seeds the database when the roles table is empty, then opens the two
+service windows.
+
+> `stop` kills the whole process stack, not only the process holding the port. The Next.js dev
+> server supervises its worker and respawns it within a second, so killing just the port owner
+> leaves the frontend running.
+
+Or run manually in two separate terminals:
 
 **Backend**
 
