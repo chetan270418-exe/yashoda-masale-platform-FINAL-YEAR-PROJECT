@@ -240,6 +240,27 @@ def test_sales_summary_groups_by_variant_product_and_category(
     assert categories["Blended Masalas"] == "200.00"
 
 
+def test_sales_summary_product_group_merges_duplicate_product_names(
+    client: TestClient, db: Session, auth_headers
+):
+    """Distinct products sharing a display name aggregate under one unique group_key."""
+    v1, _ = _seed_variant(db, category_name="Whole Spices", product_name="Bay Leaf Classic")
+    v2, _ = _seed_variant(db, category_name="Whole Spices", product_name="Bay Leaf Classic")
+    _seed_order(db, variant=v1, quantity=Decimal("2"), unit_price=Decimal("100.00"))
+    _seed_order(db, variant=v2, quantity=Decimal("3"), unit_price=Decimal("50.00"))
+
+    body = client.get(
+        "/api/v1/analytics/sales-summary?period=all_time&group_by=product",
+        headers=auth_headers("owner"),
+    ).json()
+
+    assert body["group_count"] == 1
+    assert len(body["groups"]) == 1
+    assert body["groups"][0]["group_key"] == "Bay Leaf Classic"
+    assert body["groups"][0]["revenue"] == "350.00"
+    assert body["groups"][0]["units_sold"] == "5.000"
+
+
 def test_csv_export_matches_the_json_endpoint(client: TestClient, db: Session, auth_headers):
     """The CSV download carries exactly the groups of the JSON response."""
     variant, _product = _seed_variant(
