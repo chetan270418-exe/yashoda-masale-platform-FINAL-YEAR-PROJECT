@@ -25,3 +25,27 @@ export declare function buildParticles(
   spin: number;
   delay: number;
 }>;
+export declare function videoTimeFromProgress(progress: number, duration: number): number;
+export declare type RectBox = { left: number; top: number; width: number; height: number };
+export declare function computeFlipTransform(
+  sourceRect: RectBox | null | undefined,
+  targetRect: RectBox | null | undefined,
+): { dx: number; dy: number; scaleX: number; scaleY: number } | null;
+export declare function scrollHighlightProgress(
+  rectTop: number,
+  rectHeight: number,
+  viewportHeight: number,
+): number;
+export declare function wordHighlightOpacity(
+  wordIndex: number,
+  totalWords: number,
+  progress: number,
+  minOpacity?: number,
+): number;
+export declare function typedWordCount(
+  elapsedMs: number,
+  totalWords: number,
+  maxDurationMs?: number,
+  wordIntervalMs?: number,
+): number;
+

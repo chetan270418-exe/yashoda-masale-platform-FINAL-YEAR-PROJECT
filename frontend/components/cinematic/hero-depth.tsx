@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef } from "react";
+import { imageBlurProps } from "@/lib/image-blur.mjs";
 
 type HeroDepthProps = {
   image: string;
@@ -59,7 +60,7 @@ export function HeroDepth({ image, alt }: HeroDepthProps) {
 
   return (
     <div className="hero-backdrop" ref={ref}>
-      <Image src={image} alt={alt} fill priority sizes="100vw" className="hero-image" />
+      <Image src={image} alt={alt} fill priority sizes="100vw" className="hero-image" {...imageBlurProps("dark")} />
     </div>
   );
 }

@@ -35,7 +35,7 @@ PRODUCTS = [
             {
                 "sku": "GM-100G",
                 "pack_size_g": 100,
-                "image_url": "/images/gallery/gallery-02-black-bowls.jpg",
+                "image_url": "/images/products/product-06.jpg",
                 "mrp": "85.00",
                 "dealer": "68.00",
                 "dist": "60.00",
@@ -43,7 +43,7 @@ PRODUCTS = [
             {
                 "sku": "GM-250G",
                 "pack_size_g": 250,
-                "image_url": "/images/gallery/gallery-02-black-bowls.jpg",
+                "image_url": "/images/products/product-06.jpg",
                 "mrp": "205.00",
                 "dealer": "164.00",
                 "dist": "145.00",
@@ -51,7 +51,7 @@ PRODUCTS = [
             {
                 "sku": "GM-500G",
                 "pack_size_g": 500,
-                "image_url": "/images/gallery/gallery-02-black-bowls.jpg",
+                "image_url": "/images/products/product-02.jpg",
                 "mrp": "395.00",
                 "dealer": "316.00",
                 "dist": "280.00",
@@ -66,7 +66,7 @@ PRODUCTS = [
             {
                 "sku": "TP-100G",
                 "pack_size_g": 100,
-                "image_url": "/images/gallery/gallery-03-ceramic-bowls.jpg",
+                "image_url": "/images/products/product-04.jpg",
                 "mrp": "42.00",
                 "dealer": "34.00",
                 "dist": "30.00",
@@ -74,7 +74,7 @@ PRODUCTS = [
             {
                 "sku": "TP-250G",
                 "pack_size_g": 250,
-                "image_url": "/images/gallery/gallery-03-ceramic-bowls.jpg",
+                "image_url": "/images/products/product-04.jpg",
                 "mrp": "100.00",
                 "dealer": "80.00",
                 "dist": "71.00",
@@ -82,7 +82,7 @@ PRODUCTS = [
             {
                 "sku": "TP-500G",
                 "pack_size_g": 500,
-                "image_url": "/images/gallery/gallery-03-ceramic-bowls.jpg",
+                "image_url": "/images/products/product-09.jpg",
                 "mrp": "190.00",
                 "dealer": "152.00",
                 "dist": "135.00",
@@ -97,7 +97,7 @@ PRODUCTS = [
             {
                 "sku": "RC-100G",
                 "pack_size_g": 100,
-                "image_url": "/images/gallery/gallery-01-colourful-bowls.jpg",
+                "image_url": "/images/products/product-07.jpg",
                 "mrp": "55.00",
                 "dealer": "44.00",
                 "dist": "39.00",
@@ -105,7 +105,7 @@ PRODUCTS = [
             {
                 "sku": "RC-250G",
                 "pack_size_g": 250,
-                "image_url": "/images/gallery/gallery-01-colourful-bowls.jpg",
+                "image_url": "/images/products/product-01.jpg",
                 "mrp": "130.00",
                 "dealer": "104.00",
                 "dist": "92.00",
@@ -113,7 +113,7 @@ PRODUCTS = [
             {
                 "sku": "RC-500G",
                 "pack_size_g": 500,
-                "image_url": "/images/gallery/gallery-01-colourful-bowls.jpg",
+                "image_url": "/images/products/product-07.jpg",
                 "mrp": "250.00",
                 "dealer": "200.00",
                 "dist": "178.00",
@@ -121,6 +121,13 @@ PRODUCTS = [
         ],
     },
 ]
+
+
+LEGACY_GALLERY_IMAGES = {
+    "/images/gallery/gallery-01-colourful-bowls.jpg",
+    "/images/gallery/gallery-02-black-bowls.jpg",
+    "/images/gallery/gallery-03-ceramic-bowls.jpg",
+}
 
 
 def seed_catalog(session: Session) -> None:
@@ -206,7 +213,9 @@ def seed_catalog(session: Session) -> None:
                     )
                 )
             else:
-                if variant.image_url is None and var_data.get("image_url"):
+                if (
+                    variant.image_url is None or variant.image_url in LEGACY_GALLERY_IMAGES
+                ) and var_data.get("image_url"):
                     variant.image_url = var_data["image_url"]
                     print(f"    ~ Variant: {variant.sku} (updated image_url)")
                 else:

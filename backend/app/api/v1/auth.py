@@ -2,13 +2,14 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.auth import repository as repo
 from app.auth import service
 from app.auth.dependencies import (
     get_current_user,
+    login_ip_rate_limiter,
     login_rate_limiter,
     password_reset_rate_limiter,
     require_owner,
@@ -28,6 +29,7 @@ from app.auth.schemas import (
     UserRead,
 )
 from app.core.db import get_db
+from app.core.errors import AppError
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -50,10 +52,24 @@ def register(body: UserCreate, db: Session = Depends(get_db)) -> UserRead:
     return _user_to_read(user)
 
 
-@router.post("/login", response_model=TokenResponse, dependencies=[Depends(login_rate_limiter)])
-def login(body: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
+@router.post("/login", response_model=TokenResponse)
+def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
     """Authenticate and receive a JWT. Protected by rate limiting."""
-    return service.login(db, body)
+    # Only failed attempts count towards the rate limit, keyed by client IP
+    # plus email so switching demo accounts or sharing an IP is never blocked,
+    # with a higher per-IP failure cap to stop password spraying across emails.
+    ip_key = login_ip_rate_limiter.client_key(request)
+    key = login_rate_limiter.client_key(request, body.email)
+    login_ip_rate_limiter.check(ip_key)
+    login_rate_limiter.check(key)
+    try:
+        result = service.login(db, body)
+    except AppError:
+        login_rate_limiter.record(key)
+        login_ip_rate_limiter.record(ip_key)
+        raise
+    login_rate_limiter.clear(key)
+    return result
 
 
 @router.get("/me", response_model=UserRead)

@@ -10,6 +10,7 @@ import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { SplitText } from "@/components/motion/split-text";
 import { SpiceParticles } from "@/components/motion/spice-particles";
 import { BrandLogo } from "@/components/brand/logo";
+import { imageBlurProps } from "@/lib/image-blur.mjs";
 
 /**
  * The cinematic homepage sequence.
@@ -72,7 +73,7 @@ const PHASES: Phase[] = [
 type GlyphKind = "chilli" | "pod" | "seed" | "star" | "bark" | "leaf";
 
 /**
- * Photographic frames, one per chapter.
+ * Photographic frames, two per chapter.
  *
  * The photographs are licence-free stock (Pexels and Unsplash) stored locally in
  * `frontend/public/images/journey/`. They cross-fade and slowly zoom with the
@@ -80,11 +81,17 @@ type GlyphKind = "chilli" | "pod" | "seed" | "star" | "bark" | "leaf";
  */
 const FRAMES = [
   { src: "/images/journey/journey-01-whole-spices.jpg", alt: "Whole spices laid out on a dark slate surface" },
-  { src: "/images/journey/journey-03-dark-spices.jpg", alt: "A dark arrangement of whole spices seen from above" },
-  { src: "/images/journey/journey-04-powders.jpg", alt: "Bowls of ground spices in turmeric, chilli and coriander tones" },
-  { src: "/images/journey/journey-05-bowls-cinnamon.jpg", alt: "Bowls of spices with cinnamon sticks on a dark surface" },
   { src: "/images/journey/journey-02-spice-table.jpg", alt: "An assortment of spices laid out across a table" },
+  { src: "/images/journey/journey-03-dark-spices.jpg", alt: "A dark arrangement of whole spices seen from above" },
   { src: "/images/journey/journey-06-wooden-surface.jpg", alt: "A colourful assortment of ground spices on a wooden surface" },
+  { src: "/images/journey/journey-04-powders.jpg", alt: "Bowls of ground spices in turmeric, chilli and coriander tones" },
+  { src: "/images/journey/journey-09-cinnamon-board.jpg", alt: "Cinnamon and star anise resting on a cutting board" },
+  { src: "/images/journey/journey-05-bowls-cinnamon.jpg", alt: "Bowls of spices with cinnamon sticks on a dark surface" },
+  { src: "/images/journey/journey-07-spice-bowls.jpg", alt: "Spices served in bowls on a wooden table" },
+  { src: "/images/journey/journey-08-star-anise.jpg", alt: "Star anise with other whole spices" },
+  { src: "/images/journey/journey-10-spice-jars.jpg", alt: "Shelves of spice jars in a warm kitchen" },
+  { src: "/images/journey/journey-11-home-kitchen.jpg", alt: "Indian kitchen counter with spice bowls and tempering pan" },
+  { src: "/images/journey/journey-12-warm-table.jpg", alt: "Warm home-cooked meal served alongside brass spice bowls" },
 ];
 
 const GLYPHS: Array<{ kind: GlyphKind; x: number; y: number; scale: number; rotate: number; delay: number }> = [
@@ -166,8 +173,10 @@ export function SpiceJourney() {
       const start = index / count;
       const end = (index + 1) / count;
       const local = Math.min(1, Math.max(0, (progress - start) / (end - start)));
-      // Fade in over the first fifth, hold, fade out over the last fifth.
-      const envelope = Math.min(local / 0.2, (1 - local) / 0.2, 1);
+      // Hold chapter 1 visible as soon as the section lands, then cross-fade across chapters.
+      const envelope = index === 0
+        ? Math.min((1 - local) / 0.2, 1)
+        : Math.min(local / 0.2, (1 - local) / 0.2, 1);
       element.style.setProperty(`--p${index + 1}`, Math.max(0, envelope).toFixed(3));
       element.style.setProperty(`--l${index + 1}`, local.toFixed(3));
     }
@@ -185,11 +194,21 @@ export function SpiceJourney() {
         </div>
 
         <div className="journey-frames" aria-hidden="true">
-          {FRAMES.map((frame, index) => (
-            <div className={`journey-frame journey-frame-${index + 1}`} key={frame.src}>
-              <Image src={frame.src} alt={frame.alt} fill sizes="100vw" quality={72} priority={index === 0} className="journey-frame-image" />
-            </div>
-          ))}
+          {FRAMES.map((frame, index) => {
+            // Two frames per chapter: frame 1 anchors the chapter while frame 2
+            // smoothly fades in over the second half without dipping to black.
+            const chapter = Math.floor(index / 2) + 1;
+            const isFirst = index % 2 === 0;
+            const opacity = isFirst
+              ? `var(--p${chapter}, 0)`
+              : `calc(var(--p${chapter}, 0) * max(0, min(1, (var(--l${chapter}, 0) - 0.35) * 3.33)))`;
+            const zoom = `calc(1.14 - var(--l${chapter}, 0) * 0.14)`;
+            return (
+              <div className="journey-frame" key={frame.src} style={{ opacity, "--frame-zoom": zoom } as CSSProperties}>
+                <Image src={frame.src} alt={frame.alt} fill sizes="100vw" quality={72} priority={index === 0} className="journey-frame-image" {...imageBlurProps("dark")} />
+              </div>
+            );
+          })}
           <div className="journey-shade" />
         </div>
 

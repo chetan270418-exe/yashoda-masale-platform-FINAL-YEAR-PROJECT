@@ -2,13 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 import { useScrollTimeline } from "@/lib/motion/use-scroll-timeline";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { SplitText } from "@/components/motion/split-text";
 import { SpiceParticles } from "@/components/motion/spice-particles";
 import { BrandLogo } from "@/components/brand/logo";
+import { imageBlurProps } from "@/lib/image-blur.mjs";
 
 type Card = {
   src: string;
@@ -69,15 +70,21 @@ export function SpiceGallery() {
   const onUpdate = useCallback(({ progress }: { progress: number }) => {
     const rail = railRef.current;
     const stage = sectionRef.current;
-    if (!rail || !stage) return;
+    if (!rail || !stage || reduced) return;
     const distance = Math.max(0, rail.scrollWidth - stage.clientWidth);
     stage.style.setProperty("--rail-shift", `${(progress * distance).toFixed(1)}px`);
-  }, []);
+  }, [reduced]);
 
-  useScrollTimeline(sectionRef, { phases: 1, onUpdate });
+  useEffect(() => {
+    if (reduced && sectionRef.current) {
+      sectionRef.current.style.setProperty("--rail-shift", "0px");
+    }
+  }, [reduced]);
+
+  useScrollTimeline(sectionRef, { phases: 1, disabled: reduced, onUpdate });
 
   return (
-    <section className="gallery" id="gallery" ref={sectionRef} aria-label="A look at the spices we work with">
+    <section className={`gallery${reduced ? " is-reduced" : ""}`} id="gallery" ref={sectionRef} aria-label="A look at the spices we work with">
       <div className="gallery-stage">
         <div className="gallery-particles" aria-hidden="true"><SpiceParticles count={reduced ? 0 : 22} seed={4242} speed={0.6}/></div>
 
@@ -91,7 +98,7 @@ export function SpiceGallery() {
           {CARDS.map((card, index) => (
             <figure className="gallery-card" key={card.src} style={{ "--card-index": index } as CSSProperties}>
               <div className="gallery-card-media">
-                <Image src={card.src} alt={card.alt} width={720} height={900} sizes="(max-width: 760px) 74vw, 30vw" className="gallery-card-image" />
+                <Image src={card.src} alt={card.alt} width={720} height={900} sizes="(max-width: 760px) 74vw, 30vw" className="gallery-card-image" {...imageBlurProps("dark")} />
               </div>
               <figcaption>
                 <span className="gallery-card-index">{String(index + 1).padStart(2, "0")}</span>

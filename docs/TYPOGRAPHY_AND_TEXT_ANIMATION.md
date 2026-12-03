@@ -14,8 +14,7 @@ The UI uses local system font stacks to avoid a network font dependency. If the 
 
 ## Text motion
 
-The text reveal system lives in `frontend/components/motion/split-text.tsx` and is driven by
-`frontend/app/motion.css`.
+The text reveal system lives in `frontend/components/motion/split-text.tsx`, `line-mask.tsx`, `scroll-highlight.tsx`, `gold-sweep.tsx`, and `typed-text.tsx`, driven by `frontend/app/motion.css`.
 
 ### Word mode (default)
 
@@ -26,6 +25,13 @@ The text reveal system lives in `frontend/components/motion/split-text.tsx` and 
   keyframe on those custom properties. No JavaScript runs per word.
 - Word stagger is 40–70 ms depending on the surface. The hero headline uses 50 ms, the product
   names 40 ms, the journey headline 50 ms.
+
+### Line-mask reveals, scroll highlight, gold sweep, and typed AI answers
+
+- **Line-mask reveal (`LineMask`):** section and hero display headings wrap each real text line in an overflow-clipped block (`padding-bottom` compensation preserves italic descenders) and glide upward on reveal (`useInView`, instant under `useReducedMotion` / `prefers-reduced-motion: reduce` / `<noscript>`).
+- **Scroll-linked paragraph highlight (`ScrollHighlight`):** editorial lead paragraphs map viewport reading progress (`scrollHighlightProgress` + `wordHighlightOpacity`) onto per-word opacity directly via DOM refs in `requestAnimationFrame` (zero React re-renders during scroll; full opacity under `useReducedMotion` / `<noscript>`).
+- **Gold sweep (`GoldSweep`):** short italic emphasis words sweep a warm metallic gold highlight across the characters once revealed (`@supports background-clip: text`, falling back to solid brand/gold color when reduced motion is preferred).
+- **Typed AI replies (`TypedText`):** newly returned RAG answers in `AssistantPanel` (`/portal/assistant`) reveal word by word via `typedWordCount` (capped around ~2.2 s for long replies), displaying immediately in full when `useReducedMotion` is active.
 
 ### Character mode
 

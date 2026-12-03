@@ -10,7 +10,7 @@ This is the exact sequence that brings up a fully populated local environment.
 
 | Tool | Version used | Notes |
 |---|---|---|
-| PostgreSQL | 18 (service `postgresql-x64-18`) | Must be running on `localhost:5432` |
+| PostgreSQL | 18 locally (`postgresql-x64-18`); CI uses `postgres:16-alpine` | Must be running on `localhost:5432` |
 | Python | 3.11 | `python` on PATH |
 | Node.js | 20+ | `npm` on PATH |
 | Backend packages | `fastapi`, `uvicorn`, `sqlalchemy`, `alembic`, `psycopg`, `bcrypt`, `pytest`, `ruff` | already installed in this environment |
@@ -20,7 +20,7 @@ This is the exact sequence that brings up a fully populated local environment.
 ```
 DATABASE_URL="postgresql+psycopg://postgres:...@localhost:5432/yashoda_masale"
 TEST_DATABASE_URL="postgresql+psycopg://postgres:...@localhost:5432/yashoda_masale_test"
-CORS_ORIGINS=["http://localhost:3000"]
+CORS_ORIGINS=["http://localhost:3000","http://127.0.0.1:3000"]
 ```
 
 Both databases (`yashoda_masale` and `yashoda_masale_test`) already exist.
@@ -101,7 +101,9 @@ npm run dev
 | Health | http://127.0.0.1:8000/api/v1/health/ready |
 
 The frontend reads `NEXT_PUBLIC_API_BASE_URL` and falls back to
-`http://localhost:8000/api/v1`, which is the backend above.
+`http://127.0.0.1:8000/api/v1`, which is the backend above. Both `http://localhost:3000`
+and `http://127.0.0.1:3000` are accepted by the backend CORS parser (which supports both
+JSON array and comma-separated string values).
 
 ---
 
@@ -154,13 +156,13 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/auth/login `
 
 ```powershell
 cd backend
-python -m pytest -q          # 475 passed, 6 skipped
-python -m ruff check .       # all checks passed
+python -m pytest -q
+python -m ruff check .
 
 cd ..\frontend
-npm run typecheck            # clean
-npm test                     # 23 passed
-npm run build                # Next.js 16.4.6, 10 routes
+npm run typecheck
+npm test
+npm run build
 ```
 
 ---

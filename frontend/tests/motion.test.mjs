@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildParticles,
   clamp01,
+  computeFlipTransform,
   easeInOutCubic,
   easeOutCubic,
   lerp,
@@ -10,11 +11,15 @@ import {
   mulberry32,
   resolvePhase,
   resolveWeightedPhase,
+  scrollHighlightProgress,
+  videoTimeFromProgress,
   scrollThroughProgress,
   segmentProgress,
   smoothstep,
   staggerDelay,
   tokenizeWords,
+  typedWordCount,
+  wordHighlightOpacity,
 } from "../lib/motion/progress.mjs";
 
 test("clamp01 keeps every value inside the 0..1 range", () => {
@@ -109,4 +114,56 @@ test("buildParticles produces a reproducible field with normalised positions", (
     assert.ok(particle.size > 0);
   }
   assert.equal(buildParticles(0, 1).length, 0);
+});
+
+test("videoTimeFromProgress maps scroll progress onto the video duration", () => {
+  assert.equal(videoTimeFromProgress(0, 8), 0);
+  assert.ok(Math.abs(videoTimeFromProgress(0.5, 8) - 3.975) < 1e-9);
+  assert.ok(Math.abs(videoTimeFromProgress(1, 8) - 7.95) < 1e-9);
+});
+
+test("videoTimeFromProgress is safe for bad input", () => {
+  assert.equal(videoTimeFromProgress(0.5, 0), 0);
+  assert.equal(videoTimeFromProgress(0.5, Number.NaN), 0);
+  assert.equal(videoTimeFromProgress(2, 8), videoTimeFromProgress(1, 8));
+  assert.equal(videoTimeFromProgress(-1, 8), 0);
+});
+
+test("computeFlipTransform calculates centred FLIP offset and scale", () => {
+  const flip = computeFlipTransform(
+    { left: 100, top: 200, width: 120, height: 150 },
+    { left: 240, top: 160, width: 240, height: 300 },
+  );
+  assert.ok(flip !== null);
+  assert.equal(flip.dx, -200);
+  assert.equal(flip.dy, -35);
+  assert.equal(flip.scaleX, 0.5);
+  assert.equal(flip.scaleY, 0.5);
+  assert.equal(computeFlipTransform(null, { left: 0, top: 0, width: 10, height: 10 }), null);
+  assert.equal(
+    computeFlipTransform({ left: 0, top: 0, width: 0, height: 10 }, { left: 0, top: 0, width: 10, height: 10 }),
+    null,
+  );
+});
+
+test("scrollHighlightProgress and wordHighlightOpacity light up all words smoothly", () => {
+  assert.equal(scrollHighlightProgress(900, 120, 900), 0);
+  assert.equal(scrollHighlightProgress(100, 120, 900), 1);
+  assert.equal(scrollHighlightProgress(Number.NaN, 100, 900), 1);
+
+  const atStart = wordHighlightOpacity(0, 10, 0, 0.34);
+  const lastAtStart = wordHighlightOpacity(9, 10, 0, 0.34);
+  const lastAtEnd = wordHighlightOpacity(9, 10, 1, 0.34);
+  assert.equal(atStart, 0.34);
+  assert.equal(lastAtStart, 0.34);
+  assert.equal(lastAtEnd, 1);
+  assert.equal(wordHighlightOpacity(0, 0, 0.5), 1);
+});
+
+test("typedWordCount reveals words cleanly and caps long replies", () => {
+  assert.equal(typedWordCount(0, 12), 1);
+  assert.equal(typedWordCount(-50, 12), 1);
+  assert.equal(typedWordCount(0, 0), 0);
+  assert.equal(typedWordCount(5000, 12), 12);
+  assert.equal(typedWordCount(2200, 200, 2200, 34), 200);
 });

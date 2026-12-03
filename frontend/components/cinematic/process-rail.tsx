@@ -1,7 +1,9 @@
 "use client";
 
 import { ClipboardCheck, Factory, PackageCheck, Truck } from "lucide-react";
+import { LineMask } from "@/components/motion/line-mask";
 import { Reveal } from "@/components/motion/reveal";
+import { ScrollHighlight } from "@/components/motion/scroll-highlight";
 
 type Step = {
   index: string;
@@ -50,11 +52,8 @@ export function ProcessRail() {
       <div className="page-width process-inner">
         <Reveal className="process-heading" as="div">
           <span className="eyebrow">How a batch moves</span>
-          <h2>Four checkpoints between the lot and your kitchen.</h2>
-          <p>
-            Every step below is recorded in SpiceChain. The trace you can open from a pack is
-            assembled from these records, not typed in afterwards.
-          </p>
+          <LineMask as="h2" lines={["Four checkpoints between", "the lot and your kitchen."]}/>
+          <ScrollHighlight text="Every step below is recorded in SpiceChain. The trace you can open from a pack is assembled from these records, not typed in afterwards."/>
         </Reveal>
 
         <ol className="process-steps">

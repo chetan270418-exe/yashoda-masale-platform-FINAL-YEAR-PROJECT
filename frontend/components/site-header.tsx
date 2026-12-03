@@ -12,7 +12,7 @@ export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
   const [bumped, setBumped] = useState(false);
   const { user, logout } = useAuth();
-  const { count } = useCart();
+  const { count, setOpen: setBagOpen } = useCart();
   const previousCount = useRef(count);
   const close = () => setOpen(false);
 
@@ -44,7 +44,7 @@ export function SiteHeader() {
     <a className="skip-link" href="#main">Skip to content</a>
     <header className={`site-header ${scrolled ? "is-scrolled" : ""}`}>
       <div className="site-header-inner">
-        <Link className="wordmark" href="/" aria-label="Yashoda Masale home"><BrandLogo variant="seal" className="wordmark-seal" alt=""/><span>YASHODA<span className="wordmark-sub">MASALE · SPICECHAIN</span></span></Link>
+        <Link className="wordmark" href="/" aria-label="Yashoda Masale home"><BrandLogo variant="seal" priority className="wordmark-seal" alt=""/><span>YASHODA<span className="wordmark-sub">MASALE · SPICECHAIN</span></span></Link>
         <nav className={`site-nav ${open ? "is-open" : ""}`} aria-label="Main navigation">
           <Link href="/shop" onClick={close}>Shop spices</Link>
           <Link href="/#journey" onClick={close}>Our journey</Link>
@@ -56,7 +56,7 @@ export function SiteHeader() {
         <div className="header-actions">
           {user ? <Link className="header-account" href="/portal">Hi, {user.full_name.split(" ")[0]}</Link> : <Link className="header-login" href="/account/login">Sign in</Link>}
           <Magnetic strength={5} className="cart-magnetic">
-            <Link href="/cart" className={`cart-link ${bumped ? "is-bumped" : ""}`} aria-label={`Shopping bag, ${count} items`}><ShoppingBag size={19}/><span>Bag</span>{count > 0 && <b>{count}</b>}</Link>
+            <button className={`cart-link ${bumped ? "is-bumped" : ""}`} onClick={() => setBagOpen(true)} aria-label={`Open your bag, ${count} items`}><ShoppingBag size={19}/><span>Bag</span>{count > 0 && <b>{count}</b>}</button>
           </Magnetic>
           <button className="menu-toggle" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
         </div>

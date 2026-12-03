@@ -1,8 +1,16 @@
 import type { Category, Order, Product, TraceabilityRecord, User } from "@/lib/types";
 import { formatMoney, multiplyMoney, sumMoney } from "@/lib/money.mjs";
+import { apiErrorMessage, isJwtExpired } from "@/lib/api-errors.mjs";
 
-export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1").replace(/\/$/, "");
+export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000/api/v1").replace(/\/$/, "");
 const TOKEN_KEY = "yashoda.access-token";
+
+/** Fired when the API rejects the stored token, so the app can sign the user out. */
+export const UNAUTHORIZED_EVENT = "yashoda:unauthorized";
+
+type ApiErrorPayload = { message?: string; detail?: unknown; code?: string } | null;
+
+export { apiErrorMessage };
 
 export function readToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -16,9 +24,15 @@ export function writeToken(token: string | null) {
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}, token = readToken()): Promise<T> {
+  let effectiveToken = token;
+  if (effectiveToken && typeof window !== "undefined" && isJwtExpired(effectiveToken)) {
+    writeToken(null);
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    effectiveToken = null;
+  }
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (effectiveToken) headers.set("Authorization", `Bearer ${effectiveToken}`);
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path.startsWith("/") ? path : `/${path}`}`, {
@@ -30,9 +44,13 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}, token 
     throw new Error("The SpiceChain API could not be reached. Start the backend and try again.");
   }
   if (!response.ok) {
-    const payload = await response.json().catch(() => null) as { detail?: unknown } | null;
-    const detail = typeof payload?.detail === "string" ? payload.detail : `Request failed (${response.status}).`;
-    throw new Error(detail);
+    const payload = await response.json().catch(() => null) as ApiErrorPayload;
+    // An expired or revoked token must not leave the page looking signed in.
+    if (response.status === 401 && effectiveToken && typeof window !== "undefined") {
+      writeToken(null);
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
+    throw new Error(apiErrorMessage(payload, response.status));
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;

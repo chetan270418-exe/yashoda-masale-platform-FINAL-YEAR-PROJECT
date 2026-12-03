@@ -35,6 +35,9 @@ system is built on the platform:
 | Scroll scrubbing | `requestAnimationFrame` + scroll listener, progress written to a CSS custom property | `frontend/lib/motion/use-scroll-timeline.ts` |
 | Element reveal | `IntersectionObserver` | `frontend/lib/motion/use-in-view.ts`, `frontend/components/motion/reveal.tsx` |
 | Word / character reveals | CSS transitions and keyframes on `--word-index` | `frontend/components/motion/split-text.tsx` |
+| Line-mask, highlight & gold sweep | Overflow-clipped heading lines, scroll-linked word opacity (`rAF` refs), and gold sheen sweep | `frontend/components/motion/line-mask.tsx`, `scroll-highlight.tsx`, `gold-sweep.tsx` |
+| Typed AI answers | Word-by-word reply streaming in `AssistantPanel` | `frontend/components/motion/typed-text.tsx` |
+| Category mask & product FLIP | `clip-path` image reveal and card-to-detail FLIP transition | `frontend/components/motion/image-mask.tsx`, `frontend/lib/motion/product-transition.ts` |
 | Particles | Canvas 2D with a seeded generator | `frontend/components/motion/spice-particles.tsx`, `frontend/lib/motion/progress.mjs` |
 | Pointer depth | Pointer events + rAF easing | `frontend/components/motion/magnetic.tsx`, `frontend/components/cinematic/hero-depth.tsx` |
 | Reduced motion | `matchMedia("(prefers-reduced-motion: reduce)")` | `frontend/lib/motion/use-reduced-motion.ts` |
@@ -127,9 +130,10 @@ the only longer animations and both are decorative.
 | Opening loader | Spice particles gather into the Y seal, the wordmark resolves, a powder wipe reveals the page. First visit of a session only (`sessionStorage`). |
 | Route change | Short spice-powder wipe (`frontend/app/template.tsx`), `pointer-events: none`, never delays content. |
 | Hero | Cursor-responsive depth on the photograph, floating spice particles, magnetic primary button, word-by-word headline reveal. |
-| Navigation | Underline draws from the left on hover and focus, header gains a shadow after 16 px of scroll, the bag badge bumps when the count changes. |
+| Navigation | Underline draws from the left on hover and focus, header shifts to translucent frosted glass (`backdrop-filter: saturate(165%) blur(18px)`) after 16 px of scroll, the bag badge bumps when the count changes. |
 | Trust strip | Three items fade up in sequence behind the hero. |
-| Product cards | Card lifts 4 px, the pack illustration rotates 3°, the add button wipes in from the left, the product name reveals word by word. |
+| Product cards & detail | Card lifts 4 px, image scales smoothly, the add button wipes in from the left, the product name reveals word by word, and clicking a card grows its image into `/products/[id]` via a FLIP transform (while stepping aside `.route-wipe`). |
+| Category cards | Photographs unmask upward via `ImageMask` on scroll into view and drift with `ParallaxImage`. |
 | Story section | The arch-masked photograph scales down from 1.14 as the section reveals, and the round stamp rotates upright on hover. |
 | Trace lookup | Scan frame with animated corners and a light sweep. The pattern inside is decorative artwork, not a scannable code. |
 | Trace record | Timeline nodes appear in sequence and the connecting line draws downwards, the status pill pulses. |

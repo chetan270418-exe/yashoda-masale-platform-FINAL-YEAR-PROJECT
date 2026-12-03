@@ -5,7 +5,7 @@ rem ---------------------------------------------------------------------------
 rem  Yashoda SpiceChain AI - local stack launcher
 rem
 rem  Fixes in this revision:
-rem    * UTF-8 console so the seed scripts' ✓ and … do not print as mojibake.
+rem    * UTF-8 console so the seed scripts' checkmarks and ellipses do not print as mojibake.
 rem    * PYTHONUNBUFFERED so backend logs stream instead of sitting in a buffer.
 rem    * Preflight checks for PostgreSQL, backend packages and frontend packages.
 rem    * "all" is now genuinely one click: it applies pending migrations and
