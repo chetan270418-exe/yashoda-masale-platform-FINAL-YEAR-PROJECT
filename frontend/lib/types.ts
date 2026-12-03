@@ -57,6 +57,14 @@ export type TraceabilityRecord = {
 };
 
 export type Category = { id: string; name: string; description?: string | null };
+export type PriceHistoryItem = {
+  id: string;
+  price_list_id: string;
+  price_list_name: string;
+  variant_id: string;
+  price: string | number;
+  valid_from: string;
+};
 export type Invoice = {
   id: string;
   order_id: string;

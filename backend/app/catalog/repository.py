@@ -84,7 +84,9 @@ def create_product(
 
 def update_product(db: Session, product: Product, **kwargs) -> Product:  # noqa: ANN003
     for key, value in kwargs.items():
-        if value is not None and hasattr(product, key):
+        if key == "description" and hasattr(product, key):
+            setattr(product, key, value)
+        elif value is not None and hasattr(product, key):
             setattr(product, key, value)
     db.flush()
     return product

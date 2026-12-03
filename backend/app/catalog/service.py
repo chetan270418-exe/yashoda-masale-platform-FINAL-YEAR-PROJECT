@@ -142,15 +142,28 @@ def update_product(
     if not product:
         raise AppError("PRODUCT_NOT_FOUND", "Product does not exist.", 404)
 
+    updates = data.model_dump(exclude_unset=True)
+    has_description_update = "description" in updates
+    has_non_null_field = any(
+        value is not None for key, value in updates.items() if key != "description"
+    )
+    if not has_description_update and not has_non_null_field:
+        raise AppError("NO_CHANGES_PROVIDED", "No valid product fields were provided.", 400)
+
+    if data.category_id is not None and not repo.get_category_by_id(db, data.category_id):
+        raise AppError("CATEGORY_NOT_FOUND", "Category does not exist.", 404)
+
     before = {
         "name": product.name,
         "category_id": str(product.category_id),
+        "description": product.description,
         "is_active": product.is_active,
     }
-    product = repo.update_product(db, product, **data.model_dump(exclude_unset=True))
+    product = repo.update_product(db, product, **updates)
     after = {
         "name": product.name,
         "category_id": str(product.category_id),
+        "description": product.description,
         "is_active": product.is_active,
     }
 
