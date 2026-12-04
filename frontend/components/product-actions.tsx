@@ -9,6 +9,7 @@ import { getProduct, formatINR } from "@/lib/api";
 import { imageBlurProps } from "@/lib/image-blur.mjs";
 import { computeFlipTransform } from "@/lib/motion/progress.mjs";
 import { consumePendingProductTransition } from "@/lib/motion/product-transition";
+import { launchSpiceBurst } from "@/components/motion/fly-to-bag";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { productFallbackImage } from "@/lib/product-images.mjs";
 import type { Product } from "@/lib/types";
@@ -16,7 +17,7 @@ import type { Product } from "@/lib/types";
 export function AddProductButton({ variantId }: { variantId: string }) {
   const { add } = useCart();
   const [added, setAdded] = useState(false);
-  return <button className="button button-outline button-small" onClick={() => { add(variantId); setAdded(true); window.setTimeout(() => setAdded(false), 1800); }}>{added ? <Check size={14}/> : <Plus size={14}/>} {added ? "Added" : "Add to bag"}</button>;
+  return <button className="button button-outline button-small" onClick={event => { launchSpiceBurst(event.currentTarget); add(variantId); setAdded(true); window.setTimeout(() => setAdded(false), 1800); }}>{added ? <Check size={14}/> : <Plus size={14}/>} {added ? "Added" : "Add to bag"}</button>;
 }
 
 export function ProductDetailView({ product: initialProduct }: { product: Product }) {

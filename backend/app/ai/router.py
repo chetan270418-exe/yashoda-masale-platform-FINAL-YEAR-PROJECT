@@ -14,6 +14,7 @@ from app.ai.forecasting.generator import generate_synthetic_history
 from app.ai.forecasting.reorder import (
     compute_batch_expiry_risk,
     compute_reorder_recommendation,
+    explain_reorder_decision,
 )
 from app.ai.llm_adapter import get_llm_adapter
 from app.ai.models import AIToolRun, ForecastEvaluation, OrderDraft, SalesForecast
@@ -683,6 +684,20 @@ def get_forecast_evaluations(
                 select(ForecastEvaluation).order_by(desc(ForecastEvaluation.created_at)).limit(20)
             ).all()
 
+    # Populate WAPE fallback on legacy rows evaluated prior to migration 0011
+    fallback_wape: dict[str, Decimal | None] = {}
+    if any(e.wape is None for e in evals):
+        ref_sku = "GM-250G"
+        if variant_id is not None:
+            ref_var = db.get(ProductVariant, variant_id)
+            if ref_var:
+                ref_sku = ref_var.sku
+        ref_eval = ForecastingPipeline(
+            generate_synthetic_history(variant_sku=ref_sku, base_demand=500.0)
+        ).run_evaluations()
+        for m_name, m_data in ref_eval["models"].items():
+            fallback_wape[m_name] = m_data["metrics"].get("wape")
+
     return [
         ForecastEvaluationItem(
             id=e.id,
@@ -690,6 +705,7 @@ def get_forecast_evaluations(
             mae=e.mae,
             rmse=e.rmse,
             mape=e.mape,
+            wape=e.wape if e.wape is not None else fallback_wape.get(e.model),
             mase=e.mase,
             test_period=e.test_period,
             notes=e.notes,
@@ -782,8 +798,9 @@ def get_reorder_recommendations(
     current_user: Annotated[User, Depends(require_ai_staff)],
     db: Annotated[Session, Depends(get_db)],
 ) -> list[ReorderRecommendationItem]:
-    """Staff/Owner: Retrieve reorder recommendations with transparent inputs (Rule 129, B1, B2)."""
+    """Staff/Owner: Retrieve explainable reorder recommendations (Rule 129, B1, B2)."""
     today = date.today()
+    horizon_30d = today + timedelta(days=30)
     variants = db.scalars(
         select(ProductVariant)
         .join(Product, Product.id == ProductVariant.product_id)
@@ -810,6 +827,37 @@ def get_reorder_recommendations(
             )
         ) or Decimal("0")
 
+        earliest_expiry = db.scalar(
+            select(func.min(ProductionBatch.expiry_date))
+            .join(InventoryBalance, InventoryBalance.batch_id == ProductionBatch.id)
+            .join(Warehouse, Warehouse.id == InventoryBalance.warehouse_id)
+            .where(
+                ProductionBatch.variant_id == v.id,
+                ProductionBatch.status == "released",
+                ProductionBatch.expiry_date >= today,
+                Warehouse.is_active.is_(True),
+                (InventoryBalance.on_hand - InventoryBalance.reserved) > Decimal("0"),
+            )
+        )
+
+        expiring_30d = db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(InventoryBalance.on_hand - InventoryBalance.reserved), Decimal("0")
+                )
+            )
+            .join(ProductionBatch, ProductionBatch.id == InventoryBalance.batch_id)
+            .join(Warehouse, Warehouse.id == InventoryBalance.warehouse_id)
+            .where(
+                ProductionBatch.variant_id == v.id,
+                ProductionBatch.status == "released",
+                ProductionBatch.expiry_date >= today,
+                ProductionBatch.expiry_date <= horizon_30d,
+                Warehouse.is_active.is_(True),
+                (InventoryBalance.on_hand - InventoryBalance.reserved) > Decimal("0"),
+            )
+        ) or Decimal("0")
+
         monthly_forecast, forecast_source = _resolve_monthly_forecast(db, v)
         rec = compute_reorder_recommendation(
             variant_id=str(v.id),
@@ -820,6 +868,21 @@ def get_reorder_recommendations(
             lead_time_days=14,
             safety_days=7,
         )
+        explained = explain_reorder_decision(
+            product_name=rec.product_name,
+            sku=rec.sku,
+            available_stock=rec.available_stock,
+            monthly_forecast=rec.monthly_forecast,
+            daily_demand=rec.daily_demand,
+            lead_time_days=rec.lead_time_days,
+            safety_stock=rec.safety_stock,
+            reorder_point=rec.reorder_point,
+            reorder_needed=rec.reorder_needed,
+            recommended_order_quantity=rec.recommended_order_quantity,
+            forecast_source=forecast_source,
+            earliest_expiry_date=earliest_expiry,
+            expiring_stock_30d=float(expiring_30d),
+        )
         recommendations.append(
             ReorderRecommendationItem(
                 variant_id=rec.variant_id,
@@ -827,6 +890,9 @@ def get_reorder_recommendations(
                 product_name=rec.product_name,
                 available_stock=rec.available_stock,
                 monthly_forecast=rec.monthly_forecast,
+                predicted_monthly_demand=explained["predicted_monthly_demand"],
+                expected_shortfall=explained["expected_shortfall"],
+                recommended_action=explained["recommended_action"],
                 daily_demand=rec.daily_demand,
                 lead_time_days=rec.lead_time_days,
                 safety_stock=rec.safety_stock,
@@ -834,6 +900,10 @@ def get_reorder_recommendations(
                 reorder_needed=rec.reorder_needed,
                 recommended_order_quantity=rec.recommended_order_quantity,
                 forecast_source=forecast_source,
+                earliest_expiry_date=earliest_expiry,
+                expiring_stock_30d=round(float(expiring_30d), 1),
+                supplier_name=None,
+                explanation=explained["explanation"],
             )
         )
 

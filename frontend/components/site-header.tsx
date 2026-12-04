@@ -56,7 +56,7 @@ export function SiteHeader() {
         <div className="header-actions">
           {user ? <Link className="header-account" href="/portal">Hi, {user.full_name.split(" ")[0]}</Link> : <Link className="header-login" href="/account/login">Sign in</Link>}
           <Magnetic strength={5} className="cart-magnetic">
-            <button className={`cart-link ${bumped ? "is-bumped" : ""}`} onClick={() => setBagOpen(true)} aria-label={`Open your bag, ${count} items`}><ShoppingBag size={19}/><span>Bag</span>{count > 0 && <b>{count}</b>}</button>
+            <button className={`cart-link ${bumped ? "is-bumped" : ""}`} data-cart-target onClick={() => setBagOpen(true)} aria-label={`Open your bag, ${count} items`}><ShoppingBag size={19}/><span>Bag</span>{count > 0 && <b>{count}</b>}</button>
           </Magnetic>
           <button className="menu-toggle" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
         </div>

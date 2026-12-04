@@ -11,6 +11,7 @@ import { formatINR } from "@/lib/api";
 import { productFallbackImage } from "@/lib/product-images.mjs";
 import { imageBlurProps } from "@/lib/image-blur.mjs";
 import { setPendingProductTransition } from "@/lib/motion/product-transition";
+import { launchSpiceBurst } from "@/components/motion/fly-to-bag";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { SplitText } from "@/components/motion/split-text";
 
@@ -31,7 +32,7 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
       <Image className="product-image" src={image} alt={product.name} fill sizes="(max-width: 760px) 44vw, 22vw" {...imageBlurProps("cream")}/>
     </Link>
     <div className="product-meta"><div><span className="eyebrow">{product.category_name || "Small-batch spice"}</span><h3><Link href={`/products/${product.id}`} onClick={captureTransition}><SplitText text={product.name} stagger={0.04}/></Link></h3></div><Link className="icon-link" href={`/products/${product.id}`} aria-label={`View ${product.name}`} onClick={captureTransition}><ArrowUpRight size={17}/></Link></div>
-    <div className="product-buy"><span>{variant ? `${variant.pack_size_g} g · ${formatINR(variant.price)}` : "Available in store"}</span>{variant && <button className="add-button" onClick={() => add(variant.id)} aria-label={`Add ${product.name} to bag`}><Plus size={16}/><span>Add</span></button>}</div>
+    <div className="product-buy"><span>{variant ? `${variant.pack_size_g} g · ${formatINR(variant.price)}` : "Available in store"}</span>{variant && <button className="add-button" onClick={event => { launchSpiceBurst(event.currentTarget); add(variant.id); }} aria-label={`Add ${product.name} to bag`}><Plus size={16}/><span>Add</span></button>}</div>
   </article>;
 }
 

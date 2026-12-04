@@ -20,6 +20,8 @@ from app.auth.security import hash_password
 from app.catalog.models import PriceList
 from app.core.db import Base, get_db
 from app.main import app
+from app.production.router import coa_rate_limiter
+from app.traceability.recall_router import recall_ai_rate_limiter
 
 ROLE_NAMES = [
     "owner",
@@ -70,6 +72,8 @@ def _setup_db():
     password_reset_rate_limiter.reset()
     ai_chat_rate_limiter.reset()
     ai_agent_rate_limiter.reset()
+    coa_rate_limiter.reset()
+    recall_ai_rate_limiter.reset()
     Base.metadata.create_all(bind=_engine)
 
     # Seed canonical 6 roles and 3 price lists

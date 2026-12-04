@@ -48,4 +48,14 @@ export declare function typedWordCount(
   maxDurationMs?: number,
   wordIntervalMs?: number,
 ): number;
+export declare function adaptiveParticleCount(
+  requestedCount: number,
+  viewportWidth: number,
+  reducedMotion?: boolean,
+  lowPower?: boolean,
+): number;
+export declare function horizontalRailDistance(
+  railScrollWidth: number,
+  stageWidth: number,
+): number;
 

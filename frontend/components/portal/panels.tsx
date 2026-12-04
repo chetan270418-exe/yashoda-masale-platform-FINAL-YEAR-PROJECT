@@ -6,18 +6,23 @@ import { useState } from "react";
 import { AlertCircle, ArrowDownToLine, ArrowRight, Check, CircleHelp, CircleX, ClipboardCheck, ScanLine, Send, ShieldAlert, Sparkles } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, API_BASE, formatINR, prettyDate, readToken, UNAUTHORIZED_EVENT, writeToken } from "@/lib/api";
-import type { Invoice, Order, Product } from "@/lib/types";
+import { formatPaymentMethodLabel, formatShippingSummary } from "@/lib/checkout-utils.mjs";
+import { buildForecastChartGeometry, formatWapePercent } from "@/lib/forecast-utils.mjs";
+import type { BatchMaterialLot, Invoice, Order, Product } from "@/lib/types";
 import { EmptyState, ErrorState, LoadingState } from "@/components/api-feedback";
 import type { LoadingVariant } from "@/components/api-feedback";
 import { TypedText } from "@/components/motion/typed-text";
+import { CoaAssistantSection } from "@/components/portal/coa-section";
 import { useApi } from "@/components/portal/use-api";
 import { useCart } from "@/components/providers";
 
 type SalesGroup = { group_key: string; label: string; revenue: string | number; units_sold: string | number; order_count: number; line_count: number };
 type SalesSummary = { period: string; group_by: string; start_date: string | null; end_date: string | null; total_revenue: string | number; total_units_sold: string | number; total_order_count: number; total_line_count: number; groups: SalesGroup[] };
 type SlowMover = { variant_id: string; sku: string; product_name: string; units_sold: string | number; revenue: string | number; order_count: number; last_sold_on: string | null; available_stock: string | number; earliest_expiring_batch_code: string | null; earliest_expiry_date: string | null };
-type Forecast = { id: string; model: string; mae: string | number; rmse: string | number; mape: string | number | null; test_period: string; notes: string | null; mase: string | number | null };
-type Recommendation = { variant_id: string; sku: string; product_name: string; available_stock: number; monthly_forecast: number; daily_demand: number; lead_time_days: number; safety_stock: number; reorder_point: number; reorder_needed: boolean; recommended_order_quantity: number; forecast_source?: string };
+type Forecast = { id: string; model: string; mae: string | number; rmse: string | number; mape: string | number | null; wape?: string | number | null; test_period: string; notes: string | null; mase: string | number | null };
+type ForecastSeries = { variant_id: string; sku: string; product_name: string; is_synthetic: boolean; data_source_note: string; recommended_model: string; series: Array<{ period: string; actual_quantity: string | number | null; is_train: boolean | null; predictions: Record<string, string | number> }> };
+type Recommendation = { variant_id: string; sku: string; product_name: string; available_stock: number; monthly_forecast: number; predicted_monthly_demand?: number; expected_shortfall?: number; recommended_action?: string; daily_demand: number; lead_time_days: number; safety_stock: number; reorder_point: number; reorder_needed: boolean; recommended_order_quantity: number; forecast_source?: string; earliest_expiry_date?: string | null; expiring_stock_30d?: number; supplier_name?: string | null; explanation?: string };
+type MaterialLotOption = { id: string; lot_code: string; raw_material_name?: string | null; supplier_name?: string | null; quantity: string | number };
 type ExpiryItem = { batch_code: string; variant_id: string; sku: string; product_name: string; warehouse_id: string; warehouse_name: string; expiry_date: string; days_until_expiry: number; available_quantity: string | number };
 type ExpiryResponse = { days_ahead: number; total: number; items: ExpiryItem[] };
 type LowStockItem = { variant_id: string; sku: string; product_name: string; pack_size_g: number; total_available: string | number; threshold: string | number; status_flag: string };
@@ -129,17 +134,41 @@ export function OrdersPanel({ compact = false }: { compact?: boolean }) {
     router.push("/cart");
   }
 
-  return <PageState loading={loading} loadingVariant="table" error={error} data={data} emptyTitle="No orders to show yet." emptyDetail="New orders created by your account will appear here." emptyAction={<Link className="button button-dark button-small" href="/shop">Explore the shop</Link>}>{orders => <section className="panel panel-table"><div className="panel-heading"><div><span className="eyebrow">Order history</span><h3>{compact ? "Recent orders" : "Your orders"}</h3><p>Order status and totals are read from the order service.</p></div>{!compact && <Link className="button button-outline button-small" href="/shop">Build an order <ArrowRight size={14}/></Link>}</div><Table headers={compact ? ["Order","Placed","Status","Total"] : ["Order","Placed","Status","Items","Total","Actions"]}>{orders.map(order => <tr key={order.id}><td><strong>{order.order_number}</strong><small className="table-subline">{order.order_type}</small></td><td>{prettyDate(order.created_at)}</td><td><Chip value={order.status}/></td>{!compact && <td>{order.items.reduce((sum,item)=>sum+Number(item.quantity),0)}</td>}<td>{formatINR(order.total_amount)}</td>{!compact && <td><div className="order-actions"><button className="text-action" onClick={()=>setTrackingOrder(trackingOrder===order.id?"":order.id)}>{trackingOrder===order.id?"Hide tracking":"Track shipment"}</button><button className="text-action" disabled={!order.items.length} onClick={()=>repeatOrder(order)}>Repeat order</button></div></td>}</tr>)}</Table>{trackingOrder && <ShipmentDetails orderId={trackingOrder}/>}</section>}</PageState>;
+  const ORDER_STAGES = ["pending", "reserved", "packed", "dispatched", "delivered"] as const;
+
+  return <PageState loading={loading} loadingVariant="table" error={error} data={data} emptyTitle="No orders to show yet." emptyDetail="New orders created by your account will appear here." emptyAction={<Link className="button button-dark button-small" href="/shop">Explore the shop</Link>}>{orders => {
+    const trackedOrder = orders.find(o => o.id === trackingOrder) || null;
+    return <section className="panel panel-table"><div className="panel-heading"><div><span className="eyebrow">Order history</span><h3>{compact ? "Recent orders" : "Your orders"}</h3><p>Order status, delivery destination, and payment method are read from the order service.</p></div>{!compact && <Link className="button button-outline button-small" href="/shop">Build an order <ArrowRight size={14}/></Link>}</div><Table headers={compact ? ["Order","Placed","Status","Total"] : ["Order","Placed","Status","Delivery & payment","Items","Total","Actions"]}>{orders.map(order => <tr key={order.id}><td><strong>{order.order_number}</strong><small className="table-subline">{order.order_type}</small></td><td>{prettyDate(order.created_at)}</td><td><Chip value={order.status}/></td>{!compact && <td><span>{formatShippingSummary(order) || "Standard order"}</span><small className="table-subline">{formatPaymentMethodLabel(order.payment_method_preference)}</small></td>}{!compact && <td>{order.items.reduce((sum,item)=>sum+Number(item.quantity),0)}</td>}<td>{formatINR(order.total_amount)}</td>{!compact && <td><div className="order-actions"><button className="text-action" onClick={()=>setTrackingOrder(trackingOrder===order.id?"":order.id)}>{trackingOrder===order.id?"Hide tracking":"Track shipment"}</button><button className="text-action" disabled={!order.items.length} onClick={()=>repeatOrder(order)}>Repeat order</button></div></td>}</tr>)}</Table>{trackedOrder && <ShipmentDetails order={trackedOrder} stages={ORDER_STAGES}/>}</section>;
+  }}</PageState>;
 }
 
-function ShipmentDetails({ orderId }: { orderId: string }) {
-  const { data, error, loading } = useApi<Shipment[]>(`/orders/${encodeURIComponent(orderId)}/shipments`);
-  return <section className="shipment-details"><div className="panel-heading"><div><span className="eyebrow">Recorded delivery updates</span><h3>Shipment timeline</h3></div></div><PageState loading={loading} loadingVariant="rows" error={error} data={data} emptyTitle="No shipment details yet." emptyDetail="The order has no shipment record in the backend yet." emptyAction={<Link className="button button-outline button-small" href="/portal/invoices">View invoices</Link>}>{shipments => <div className="shipment-list">{shipments.map(shipment=><article className="shipment-card" key={shipment.id}><div className="shipment-card-heading"><div><strong>{shipment.shipment_number}</strong><small>{shipment.carrier}{shipment.tracking_ref?` · ${shipment.tracking_ref}`:""}</small></div><Chip value={shipment.status}/></div>{shipment.events.length?<ol className="timeline">{shipment.events.map(event=><li key={event.id}><strong>{event.event_type.replaceAll("_"," ")}</strong><p>{event.description}{event.location?` · ${event.location}`:""}</p><time dateTime={event.event_at}>{prettyDate(event.event_at)}</time></li>)}</ol>:<p className="form-note">No shipment checkpoints have been recorded.</p>}</article>)}</div>}</PageState></section>;
+function ShipmentDetails({ order, stages }: { order: Order; stages: readonly string[] }) {
+  const { data, error, loading } = useApi<Shipment[]>(`/orders/${encodeURIComponent(order.id)}/shipments`);
+  const activeIndex = stages.indexOf(order.status.toLowerCase());
+  const progressRatio = activeIndex >= 0 ? activeIndex / (stages.length - 1) : 0;
+
+  return <section className="shipment-details">
+    <div className="panel-heading"><div><span className="eyebrow">Order &amp; delivery progress</span><h3>Tracking {order.order_number}</h3></div><Chip value={order.status}/></div>
+    {activeIndex >= 0 && (
+      <div className="order-progress-wrap" aria-label={`Order progress: ${order.status}`}>
+        <div className="order-progress-track">
+          <span className="order-progress-fill" style={{ "--order-progress": String(progressRatio) } as React.CSSProperties}/>
+        </div>
+        <ol className="order-progress-steps">
+          {stages.map((stage, idx) => {
+            const stateClass = idx < activeIndex ? "is-done" : idx === activeIndex ? "is-current" : "";
+            return <li key={stage} className={stateClass}><span className="order-step-dot"/><span>{stage}</span></li>;
+          })}
+        </ol>
+      </div>
+    )}
+    <PageState loading={loading} loadingVariant="rows" error={error} data={data} emptyTitle="No shipment details yet." emptyDetail="The order has no shipment record in the backend yet." emptyAction={<Link className="button button-outline button-small" href="/portal/invoices">View invoices</Link>}>{shipments => <div className="shipment-list">{shipments.map(shipment=><article className="shipment-card" key={shipment.id}><div className="shipment-card-heading"><div><strong>{shipment.shipment_number}</strong><small>{shipment.carrier}{shipment.tracking_ref?` · ${shipment.tracking_ref}`:""}</small></div><Chip value={shipment.status}/></div>{shipment.events.length?<ol className="timeline">{shipment.events.map((event, index)=><li key={event.id} style={{ "--timeline-index": index } as React.CSSProperties}><strong>{event.event_type.replaceAll("_"," ")}</strong><p>{event.description}{event.location?` · ${event.location}`:""}</p><time dateTime={event.event_at}>{prettyDate(event.event_at)}</time></li>)}</ol>:<p className="form-note">No shipment checkpoints have been recorded.</p>}</article>)}</div>}</PageState>
+  </section>;
 }
 
 export function InvoicesPanel() {
   const { data, error, loading } = useApi<Invoice[]>("/orders/invoices/all?limit=50");
-  return <PageState loading={loading} loadingVariant="table" error={error} data={data} emptyTitle="No invoices recorded." emptyDetail="Invoices linked to your visible orders will appear here." emptyAction={<Link className="button button-outline button-small" href="/portal/orders">View orders</Link>}>{invoices => <section className="panel panel-table"><div className="panel-heading"><div><span className="eyebrow">Billing records</span><h3>Your invoices</h3><p>Payment actions are not enabled here. Backend payment recording is simulated.</p></div></div><Table headers={["Invoice","Order","Date","Payment status","Total"]}>{invoices.map(invoice => <tr key={invoice.id}><td><strong>{invoice.invoice_number}</strong></td><td className="id-cell">{invoice.order_id}</td><td>{prettyDate(invoice.created_at)}</td><td><Chip value={invoice.payment_status}/></td><td>{formatINR(invoice.total_amount)}</td></tr>)}</Table></section>}</PageState>;
+  return <PageState loading={loading} loadingVariant="table" error={error} data={data} emptyTitle="No invoices recorded." emptyDetail="Invoices linked to your visible orders will appear here." emptyAction={<Link className="button button-outline button-small" href="/portal/orders">View orders</Link>}>{invoices => <section className="panel panel-table"><div className="panel-heading"><div><span className="eyebrow">Billing records</span><h3>Your invoices</h3><p>Displays Razorpay payment references and Pay on Delivery settlement status.</p></div></div><Table headers={["Invoice","Order","Date","Method & Ref","Payment status","Total"]}>{invoices.map(invoice => <tr key={invoice.id}><td><strong>{invoice.invoice_number}</strong></td><td className="id-cell">{invoice.order_id}</td><td>{prettyDate(invoice.created_at)}</td><td><span>{formatPaymentMethodLabel(invoice.payment_method)}</span><small className="table-subline">{invoice.razorpay_payment_id || invoice.payment_reference || "—"}</small></td><td><Chip value={invoice.payment_status}/></td><td>{formatINR(invoice.total_amount)}</td></tr>)}</Table></section>}</PageState>;
 }
 
 export function WarehousePanel({ compact = false }: { compact?: boolean }) {
@@ -192,13 +221,72 @@ export function WarehousePanel({ compact = false }: { compact?: boolean }) {
 }
 
 export function ForecastPanel() {
-  const { data, error, loading } = useApi<Forecast[]>("/ai/forecasts");
-  return <div className="panel-stack"><div className="data-caveat"><Sparkles size={16}/><p><strong>Read the evaluation notes.</strong> If no evaluation exists, this endpoint can generate a synthetic history for its baseline. Model metrics are evaluations, not guaranteed demand.</p></div><PageState loading={loading} loadingVariant="cards" error={error} data={data} emptyTitle="No evaluation records returned." emptyDetail="The forecast service did not return an evaluation record." emptyAction={<Link className="button button-outline button-small" href="/portal/reorder">View reorder advice</Link>}>{items => <div className="forecast-grid">{items.map(item => <article className="forecast-card" key={item.id}><div className="forecast-card-top"><span className="eyebrow">Forecast evaluation</span><Chip value={item.model}/></div><h3>{item.model.replaceAll("_"," ")}</h3><p className="forecast-period">Test period · {item.test_period}</p><div className="forecast-metrics"><div><small>MAE</small><strong>{item.mae}</strong></div><div><small>RMSE</small><strong>{item.rmse}</strong></div><div><small>MAPE</small><strong>{item.mape ?? "—"}</strong></div>{item.mase !== null && <div><small>MASE</small><strong>{item.mase}</strong></div>}</div>{item.notes && <p className="forecast-note">{item.notes}</p>}</article>)}</div>}</PageState></div>;
+  const [selectedVariantId, setSelectedVariantId] = useState("");
+  const products = useApi<Product[]>("/products");
+  const variantParam = selectedVariantId ? `?variant_id=${encodeURIComponent(selectedVariantId)}` : "";
+  const { data, error, loading } = useApi<Forecast[]>(`/ai/forecasts${variantParam}`);
+  const seriesRes = useApi<ForecastSeries>(`/ai/forecasts/series${variantParam}`);
+
+  const variants = (products.data || []).flatMap(p => p.variants.filter(v => v.is_active).map(v => ({ id: v.id, label: `${p.name} · ${v.sku}` })));
+  const chart = seriesRes.data ? buildForecastChartGeometry(seriesRes.data.series, 760, 250) : null;
+
+  return <div className="panel-stack">
+    <div className="data-caveat"><Sparkles size={16}/><p><strong>Explainable demand backtesting (24-month chronological split).</strong> First 18 months train, last 6 months held-out test. Evaluates MAE, RMSE, MAPE, MASE, and WAPE honestly.</p></div>
+    <section className="panel">
+      <div className="panel-heading">
+        <div>
+          <span className="eyebrow">Actual vs predicted sales</span>
+          <h3>{seriesRes.data ? `${seriesRes.data.product_name} (${seriesRes.data.sku})` : "Demand trajectory"}</h3>
+          <p>{seriesRes.data?.data_source_note || "Select a variant to compare actual demand against seasonal naive, moving average, and linear trend forecasts."}</p>
+        </div>
+        <label className="field">
+          <span>Variant</span>
+          <select value={selectedVariantId} onChange={e => setSelectedVariantId(e.target.value)}>
+            <option value="">Default active variant</option>
+            {variants.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
+          </select>
+        </label>
+      </div>
+      {seriesRes.loading ? <LoadingState variant="bar" label="Building forecast chart"/> : seriesRes.error ? <ErrorState message={seriesRes.error}/> : chart && chart.actualPoints ? (
+        <div className="forecast-chart-wrap">
+          <svg viewBox={`0 0 ${chart.width} ${chart.height}`} className="forecast-chart-svg" role="img" aria-label="Actual versus predicted monthly spice demand chart">
+            {chart.ticks.map(t => (
+              <g key={t.value}>
+                <line x1={chart.padLeft} y1={t.y} x2={chart.width - (chart.padRight || 20)} y2={t.y} stroke="rgba(122,46,29,0.12)" strokeDasharray="3 3"/>
+                <text x={(chart.padLeft || 52) - 8} y={t.y + 4} textAnchor="end" fontSize="10" fill="#6b5c4d">{t.value}</text>
+              </g>
+            ))}
+            {chart.splitX !== null && (
+              <g>
+                <line x1={chart.splitX} y1={chart.padTop} x2={chart.splitX} y2={chart.height - (chart.padBottom || 34)} stroke="#c2501f" strokeDasharray="5 4" strokeWidth="1.5"/>
+                <text x={chart.splitX + 6} y={(chart.padTop || 18) + 12} fontSize="10" fill="#c2501f">Held-out test ({chart.splitLabel})</text>
+              </g>
+            )}
+            {chart.actualPoints && <polyline fill="none" stroke="#3c2818" strokeWidth="2.6" points={chart.actualPoints}/>}
+            {chart.modelLines.seasonal_naive && <polyline fill="none" stroke="#c2501f" strokeWidth="2.2" strokeDasharray="6 3" points={chart.modelLines.seasonal_naive}/>}
+            {chart.modelLines.moving_average_3m && <polyline fill="none" stroke="#d4a52a" strokeWidth="2" strokeDasharray="2 3" points={chart.modelLines.moving_average_3m}/>}
+            {chart.modelLines.linear_trend_seasonal && <polyline fill="none" stroke="#2e7d4f" strokeWidth="1.8" points={chart.modelLines.linear_trend_seasonal}/>}
+            {chart.labels.map(lbl => (
+              <text key={lbl.period} x={lbl.x} y={chart.height - 10} textAnchor="middle" fontSize="10" fill="#6b5c4d">{lbl.period}</text>
+            ))}
+          </svg>
+          <div className="forecast-legend">
+            <span><i style={{ background: "#3c2818" }}/> Actual demand</span>
+            <span><i style={{ background: "#c2501f" }}/> Seasonal Naive (recommended baseline)</span>
+            <span><i style={{ background: "#d4a52a" }}/> Moving Average (3M)</span>
+            <span><i style={{ background: "#2e7d4f" }}/> Linear Trend Seasonal</span>
+          </div>
+        </div>
+      ) : null}
+    </section>
+    <PageState loading={loading} loadingVariant="cards" error={error} data={data} emptyTitle="No evaluation records returned." emptyDetail="The forecast service did not return an evaluation record." emptyAction={<Link className="button button-outline button-small" href="/portal/reorder">View reorder advice</Link>}>{items => <div className="forecast-grid">{items.map(item => <article className="forecast-card" key={item.id}><div className="forecast-card-top"><span className="eyebrow">Forecast evaluation</span><Chip value={item.model}/></div><h3>{item.model.replaceAll("_"," ")}</h3><p className="forecast-period">Test period · {item.test_period}</p><div className="forecast-metrics"><div><small>MAE</small><strong>{item.mae}</strong></div><div><small>WAPE</small><strong>{formatWapePercent(item.wape)}</strong></div><div><small>RMSE</small><strong>{item.rmse}</strong></div><div><small>MAPE</small><strong>{item.mape ?? "—"}</strong></div>{item.mase !== null && <div><small>MASE</small><strong>{item.mase}</strong></div>}</div>{item.notes && <p className="forecast-note">{item.notes}</p>}</article>)}</div>}</PageState>
+  </div>;
 }
 
 export function ReorderPanel() {
   const { data, error, loading } = useApi<Recommendation[]>("/ai/recommendations/reorder");
-  return <div className="panel-stack"><div className="data-caveat"><AlertCircle size={16}/><p><strong>Planning estimate.</strong> Recommendations use the inputs returned by the backend, including each variant’s monthly forecast (and its recorded source), 14-day lead time, and 7-day safety stock. Confirm demand and supply before acting.</p></div><PageState loading={loading} loadingVariant="table" error={error} data={data} emptyTitle="No reorder rows returned." emptyDetail="No active product variants were returned by the recommendation service." emptyAction={<Link className="button button-outline button-small" href="/portal/forecasts">Check forecasts</Link>}>{items => <Table headers={["Product / SKU","Available","Monthly forecast","Daily demand","Lead time","Safety stock","Reorder point","Source","Recommendation"]}>{items.map(item => <tr key={item.variant_id}><td><strong>{item.product_name}</strong><small className="table-subline">{item.sku}</small></td><td>{item.available_stock}</td><td>{item.monthly_forecast}</td><td>{item.daily_demand.toFixed(2)}</td><td>{item.lead_time_days} days</td><td>{item.safety_stock}</td><td>{item.reorder_point}</td><td>{(item.forecast_source || "baseline").replaceAll("_", " ")}</td><td><Chip value={item.reorder_needed ? `suggest ${item.recommended_order_quantity}` : "not needed"}/></td></tr>)}</Table>}</PageState></div>;
+  const [expandedSku, setExpandedSku] = useState("");
+  return <div className="panel-stack"><div className="data-caveat"><AlertCircle size={16}/><p><strong>Explainable 30-day planning breakdown.</strong> Displays predicted 30-day demand, available stock, expected shortfall, 14-day supplier lead time, earliest batch expiry, and plain-language AI rationale.</p></div><PageState loading={loading} loadingVariant="table" error={error} data={data} emptyTitle="No reorder rows returned." emptyDetail="No active product variants were returned by the recommendation service." emptyAction={<Link className="button button-outline button-small" href="/portal/forecasts">Check forecasts</Link>}>{items => <Table headers={["Product / SKU","Available","30d Demand","Shortfall","Lead / Safety","Earliest Expiry","Action","Explanation"]}>{items.map(item => <tr key={item.variant_id}><td><strong>{item.product_name}</strong><small className="table-subline">{item.sku} · {(item.forecast_source || "baseline").replaceAll("_", " ")}</small></td><td>{item.available_stock}</td><td>{item.predicted_monthly_demand ?? item.monthly_forecast}</td><td>{item.expected_shortfall ?? 0}</td><td>{item.lead_time_days}d / {item.safety_stock}</td><td>{item.earliest_expiry_date ? prettyDate(item.earliest_expiry_date) : "—"}</td><td><Chip value={item.reorder_needed ? `${(item.recommended_action || "REORDER").replaceAll("_", " ")} (${item.recommended_order_quantity})` : (item.recommended_action || "SUFFICIENT_STOCK").replaceAll("_", " ")}/></td><td>{item.explanation ? <><button type="button" className="text-action" onClick={() => setExpandedSku(expandedSku === item.sku ? "" : item.sku)}>{expandedSku === item.sku ? "Hide note" : "Why?"}</button>{expandedSku === item.sku && <p className="reorder-explanation">{item.explanation}</p>}</> : "—"}</td></tr>)}</Table>}</PageState></div>;
 }
 
 export function FactoryPanel({ compact = false }: { compact?: boolean }) {
@@ -210,6 +298,11 @@ export function FactoryPanel({ compact = false }: { compact?: boolean }) {
   const machine = useApi<Record<string,string[]>>("/production/state-machine", refresh);
   const [selectedBatch, setSelectedBatch] = useState("");
   const quality = useApi<QualityStatus>(selectedBatch ? `/production/batches/${selectedBatch}/quality-status` : "", refresh);
+  const lotLinks = useApi<BatchMaterialLot[]>(selectedBatch ? `/production/batches/${selectedBatch}/material-lots` : "", refresh);
+  const availableLots = useApi<MaterialLotOption[]>("/procurement/lots?limit=100", refresh);
+  const [linkLotId, setLinkLotId] = useState("");
+  const [linkQtyUsed, setLinkQtyUsed] = useState("");
+  const [linkNotes, setLinkNotes] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -255,8 +348,22 @@ export function FactoryPanel({ compact = false }: { compact?: boolean }) {
         <div className="separator"/><form className="form-grid" onSubmit={event=>submit(event,`/production/batches/${selectedBatch}/quality-checks`,{parameter_id:parameterId,measured_value:measuredValue,notes:qualityNotes||null})}><div className="field"><label htmlFor="quality-param">Parameter</label><select id="quality-param" required value={parameterId} onChange={event=>setParameterId(event.target.value)}><option value="">Choose a parameter</option>{(parameters.data||[]).filter(item=>item.is_active).map(item=><option key={item.id} value={item.id}>{item.name} ({item.unit}){item.is_placeholder?" · limits unconfirmed":""}</option>)}</select></div><div className="field"><label htmlFor="measure">Measured value</label><input id="measure" required type="number" step="0.0001" value={measuredValue} onChange={event=>setMeasuredValue(event.target.value)}/></div><div className="field field-wide"><label htmlFor="quality-notes">Check notes</label><textarea id="quality-notes" maxLength={1000} value={qualityNotes} onChange={event=>setQualityNotes(event.target.value)}/></div><div className="field-wide"><button className="button button-outline" disabled={busy}>{busy?"Saving…":"Record quality check"}</button></div></form>
         <form className="form-grid decision-form" onSubmit={event=>submit(event,`/production/batches/${selectedBatch}/quality-decisions`,{decision,remarks:decisionRemarks||null},`Record the ${decision.replaceAll("_"," ")} decision for ${selected.batch_code}? The backend will validate whether release is allowed.`)}><div className="field"><label htmlFor="quality-decision">Decision</label><select id="quality-decision" value={decision} onChange={event=>setDecision(event.target.value)}><option value="released">Release</option><option value="on_hold">Place on hold</option><option value="rejected">Reject</option></select></div><div className="field"><label htmlFor="decision-remarks">Decision remarks</label><input id="decision-remarks" maxLength={1000} value={decisionRemarks} onChange={event=>setDecisionRemarks(event.target.value)}/></div><div className="field-wide"><button className="button button-dark" disabled={busy}>{busy?"Recording…":"Record quality decision"}</button></div></form>
         {allowedTransitions.length>0 && <form className="inline-actions transition-row" onSubmit={event=>submit(event,`/production/batches/${selectedBatch}/transition`,{to_status:transition})}><label className="field"><span>Allowed state transition</span><select required value={transition} onChange={event=>setTransition(event.target.value)}><option value="">Choose an allowed status</option>{allowedTransitions.map(value=><option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}</select></label><button className="button button-outline button-small" disabled={busy}>Update batch state</button></form>}
+        <div className="separator"/>
+        <div>
+          <h4>Raw material lots consumed (Traceability)</h4>
+          {lotLinks.data?.length ? (
+            <ul className="quality-list">{lotLinks.data.map(l => <li key={l.id}><span><strong>{l.lot_code}</strong><small>{l.raw_material_name} · {l.supplier_name}</small></span><span>{l.quantity_used} {l.unit}</span></li>)}</ul>
+          ) : <p className="form-note">No raw material lots linked to this batch yet.</p>}
+          <form className="form-grid" onSubmit={event => submit(event, `/production/batches/${selectedBatch}/material-lots`, { material_lot_id: linkLotId, quantity_used: linkQtyUsed, notes: linkNotes || null })}>
+            <div className="field"><label htmlFor="link-lot">Raw material lot</label><select id="link-lot" required value={linkLotId} onChange={e => setLinkLotId(e.target.value)}><option value="">Choose raw material lot</option>{(availableLots.data || []).map(l => <option key={l.id} value={l.id}>{l.lot_code} · {l.raw_material_name || "Lot"} ({l.quantity})</option>)}</select></div>
+            <div className="field"><label htmlFor="link-qty">Quantity used</label><input id="link-qty" type="number" step="0.001" min="0.001" required value={linkQtyUsed} onChange={e => setLinkQtyUsed(e.target.value)}/></div>
+            <div className="field field-wide"><label htmlFor="link-notes">Lineage notes (optional)</label><input id="link-notes" maxLength={500} value={linkNotes} onChange={e => setLinkNotes(e.target.value)}/></div>
+            <div className="field-wide"><button className="button button-outline button-small" disabled={busy || !(availableLots.data?.length)}>Link raw material lot</button></div>
+          </form>
+        </div>
       </div>}
     </section>}
+    {!compact && <CoaAssistantSection batches={batches.data || []} selectedBatchId={selectedBatch} onReviewed={() => setRefresh(v => v + 1)}/>}
   </div>;
 }
 
@@ -279,6 +386,6 @@ export function AssistantPanel() {
   async function ask(event:React.FormEvent<HTMLFormElement>,kind:"chat"|"agent") { event.preventDefault(); setBusy(true); setError(""); setAgentResult(null); setApproval(null); try { if(kind==="chat") { const answer=await apiRequest<ChatResponse>("/ai/chat",{method:"POST",body:JSON.stringify({query:query.trim()})}); setMessages(current=>[...current.map(line => ({ ...line, animate: false })),{role:"you",text:query.trim()},{role:"assistant",text:answer.answer,response:answer,animate:true}]); setQuery(""); } else { const result=await apiRequest<AgentResponse>("/ai/agent/query",{method:"POST",body:JSON.stringify({prompt:agentPrompt.trim()})}); setAgentResult(result); setAgentPrompt(""); } } catch(reason) { setError(reason instanceof Error?reason.message:"The AI request could not be completed."); } finally { setBusy(false); } }
   async function approveDraft() { const id=agentResult?.result?.draft_id; if(typeof id!=="string")return; if(!window.confirm("Approve this reviewed AI order draft and let SpiceChain create the order?"))return; setBusy(true);setError("");try{const result=await apiRequest<ApprovalResponse>(`/ai/drafts/${encodeURIComponent(id)}/approve`,{method:"POST"});setApproval(result);}catch(reason){setError(reason instanceof Error?reason.message:"The draft could not be approved.");}finally{setBusy(false);} }
   const draftId=agentResult?.result?.draft_id; const draftItems=agentResult?.result?.items;
-  return <div className="assistant-grid"><section className="panel"><div className="panel-heading"><div><span className="eyebrow">Approved knowledge</span><h3>Ask a spice question</h3><p>Answers include citations returned by the API.</p></div></div><div className="chat-log">{messages.length?messages.map((message,index)=><article className={`chat-message ${message.role}`} key={`${index}-${message.role}`}><small>{message.role==="you"?"You":"Yashoda SpiceChain AI"}</small>{message.role==="assistant"?<TypedText text={message.text} animate={Boolean(message.animate && index===messages.length-1)}/>:<p>{message.text}</p>}{message.response&&<>{message.response.invalid_citations>0&&<div className="form-error">Some citation labels could not be validated by the service ({message.response.invalid_citations}). Check the approved source excerpts below.</div>}<div className="source-list">{message.response.cited_sources.length?message.response.cited_sources.map((source,i)=><details className="source-chip" key={`${source.document}-${i}`}><summary>{source.document} · {source.section}</summary><p>{source.excerpt}</p></details>):<span className="draft-note">No approved source was cited for this answer.</span>}</div></>}</article>):<div className="chat-welcome"><Sparkles size={18}/><p>Ask about a product, preparation, or information in the approved Yashoda knowledge base.</p></div>}</div>{error&&<div className="form-error" role="alert">{error}</div>}<form className="assistant-form" onSubmit={event=>ask(event,"chat")}><label className="sr-only" htmlFor="ai-question">Ask an approved knowledge question</label><textarea id="ai-question" minLength={2} maxLength={500} required value={query} onChange={event=>setQuery(event.target.value)} placeholder="Ask a question about Yashoda Masale…"/><button className="button button-dark" disabled={busy}>{busy?"Thinking…":"Ask SpiceChain"}<Send size={15}/></button></form></section>
+  return <div className="assistant-grid"><section className="panel"><div className="panel-heading"><div><span className="eyebrow">Approved knowledge</span><h3>Ask a spice question</h3><p>Answers include citations returned by the API.</p></div></div><div className="chat-log">{messages.length?messages.map((message,index)=><article className={`chat-message ${message.role}`} key={`${index}-${message.role}`}><small>{message.role==="you"?"You":"Yashoda SpiceChain AI"}</small>{message.role==="assistant"?<TypedText text={message.text} animate={Boolean(message.animate && index===messages.length-1)}/>:<p>{message.text}</p>}{message.response&&<>{message.response.invalid_citations>0&&<div className="form-error">Some citation labels could not be validated by the service ({message.response.invalid_citations}). Check the approved source excerpts below.</div>}<div className="source-list">{message.response.cited_sources.length?message.response.cited_sources.map((source,i)=><details className="source-chip" style={{ "--chip-index": i } as React.CSSProperties} key={`${source.document}-${i}`}><summary>{source.document} · {source.section}</summary><p>{source.excerpt}</p></details>):<span className="draft-note">No approved source was cited for this answer.</span>}</div></>}</article>):<div className="chat-welcome"><Sparkles size={18}/><p>Ask about a product, preparation, or information in the approved Yashoda knowledge base.</p></div>}{busy && <div className="chat-message assistant chat-typing" role="status" aria-live="polite"><small>Yashoda SpiceChain AI</small><div className="typing-dots" aria-hidden="true"><span/><span/><span/></div><span className="sr-only">Checking approved knowledge sources…</span></div>}</div>{error&&<div className="form-error" role="alert">{error}</div>}<form className="assistant-form" onSubmit={event=>ask(event,"chat")}><label className="sr-only" htmlFor="ai-question">Ask an approved knowledge question</label><textarea id="ai-question" minLength={2} maxLength={500} required value={query} onChange={event=>setQuery(event.target.value)} placeholder="Ask a question about Yashoda Masale…"/><button className="button button-dark" disabled={busy}>{busy?"Thinking…":"Ask SpiceChain"}<Send size={15}/></button></form></section>
     <section className="panel"><div className="panel-heading"><div><span className="eyebrow">Permission-aware tools</span><h3>Ask SpiceChain to look something up</h3><p>Tool access depends on your role and is checked by the backend.</p></div></div><div className="data-caveat"><AlertCircle size={15}/><p>If an action creates an order draft, it will pause for your review. It is not submitted automatically.</p></div><form className="form-stack agent-form" onSubmit={event=>ask(event,"agent")}><div className="field"><label htmlFor="agent-prompt">Workspace query</label><textarea id="agent-prompt" minLength={2} maxLength={500} required value={agentPrompt} onChange={event=>setAgentPrompt(event.target.value)} placeholder="For example: check available stock for an SKU"/></div><button className="button button-outline" disabled={busy}>{busy?"Checking…":"Run permitted query"}<ArrowRight size={15}/></button></form>{agentResult&&<div className="agent-result"><div className="form-success"><strong>{agentResult.tool_used||"Assistant response"}</strong><p>{agentResult.message}</p></div>{agentResult.tool_used==="create_order_draft"&&<div className="draft-review"><div className="draft-note"><strong>Draft, needs approval.</strong> Review items and estimated total before submitting.</div>{Array.isArray(draftItems)&&<ul className="draft-items">{draftItems.map((raw,index)=>{const item=raw as Record<string,unknown>;return <li key={`${String(item.variant_id)}-${index}`}><span className="id-cell">{String(item.sku||item.variant_id)}</span><span>{String(item.quantity)} × {formatINR(String(item.unit_price||""))}</span><strong>{formatINR(String(item.line_total||""))}</strong></li>;})}</ul>}<p>Estimated total · <strong>{formatINR(String(agentResult.result?.total_estimated||""))}</strong></p>{typeof draftId==="string"&&!approval&&<button className="button button-dark" disabled={busy} onClick={approveDraft}>Approve this order draft</button>}</div>}{agentResult.result&&!Array.isArray(draftItems)&&<pre className="result-json">{JSON.stringify(agentResult.result,null,2)}</pre>}</div>}{approval&&<div className="form-success approval-result"><strong>Draft {approval.status}</strong><p>{approval.message}</p>{approval.order_id&&<p>Order ID: <code>{approval.order_id}</code></p>}<p>Reservation: {approval.reservation_status}. {approval.reservation_message}</p></div>}</section></div>;
 }

@@ -224,3 +224,30 @@ export function typedWordCount(elapsedMs, totalWords, maxDurationMs = 2200, word
   const step = Math.min(baseMs, maxMs / total);
   return Math.min(total, Math.max(1, Math.floor(elapsedMs / step) + 1));
 }
+
+/**
+ * Scale canvas particle counts by viewport width and device power so phones
+ * stay smooth while desktop hero sections stay lush.
+ */
+export function adaptiveParticleCount(
+  requestedCount,
+  viewportWidth,
+  reducedMotion = false,
+  lowPower = false,
+) {
+  if (reducedMotion || !Number.isFinite(requestedCount) || requestedCount <= 0) return 0;
+  const base = Math.floor(requestedCount);
+  if (!Number.isFinite(viewportWidth) || viewportWidth <= 0) return Math.min(base, 12);
+  if (viewportWidth < 640) return Math.min(base, 10);
+  if (viewportWidth < 1024) return Math.min(base, 16);
+  if (lowPower) return Math.min(base, 18);
+  return base;
+}
+
+/**
+ * Horizontal travel distance (in px) for the pinned gallery shelf.
+ */
+export function horizontalRailDistance(railScrollWidth, stageWidth) {
+  if (!Number.isFinite(railScrollWidth) || !Number.isFinite(stageWidth)) return 0;
+  return Math.max(0, railScrollWidth - stageWidth);
+}

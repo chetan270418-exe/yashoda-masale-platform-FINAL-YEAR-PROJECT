@@ -2,20 +2,21 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, ArrowUpRight, Boxes, ChartNoAxesCombined, ClipboardList, FileText, Factory, LayoutDashboard, LogOut, MessageCircle, PackageSearch, ScanLine, ShieldAlert, ShoppingBasket, Tag, Truck, Warehouse } from "lucide-react";
+import { Activity, AlertTriangle, ArrowUpRight, Boxes, ChartNoAxesCombined, ClipboardList, FileText, Factory, LayoutDashboard, LogOut, MessageCircle, PackageSearch, ScanLine, ShieldAlert, ShoppingBasket, Tag, Truck, Warehouse } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useAuth } from "@/components/providers";
 import { LoadingState } from "@/components/api-feedback";
 import { AnalyticsPanel, AssistantPanel, FactoryPanel, ForecastPanel, InvoicesPanel, OrdersPanel, QrPanel, ReorderPanel, ScanLogPanel, WarehousePanel } from "@/components/portal/panels";
 import { CatalogAdminPanel } from "@/components/portal/catalog-panel";
 import { ProcurementPanel } from "@/components/portal/procurement-panel";
+import { RecallPanel } from "@/components/portal/recall-panel";
 
 type NavLink = { href: string; label: string; icon: typeof LayoutDashboard };
 
 function linksFor(role: string): NavLink[] {
   const common: NavLink[] = [{ href: "/portal", label: "Overview", icon: LayoutDashboard }, { href: "/portal/orders", label: "Orders", icon: ClipboardList }, { href: "/portal/invoices", label: "Invoices", icon: FileText }, { href: "/portal/assistant", label: "SpiceChain AI", icon: MessageCircle }];
-  if (role === "owner") return [{ href: "/portal", label: "Overview", icon: LayoutDashboard }, { href: "/portal/analytics", label: "Sales insight", icon: ChartNoAxesCombined }, { href: "/portal/products", label: "Products", icon: Tag }, { href: "/portal/materials", label: "Materials", icon: Truck }, { href: "/portal/factory", label: "Factory", icon: Factory }, { href: "/portal/warehouse", label: "Warehouse", icon: Warehouse }, { href: "/portal/forecasts", label: "Forecasts", icon: Activity }, { href: "/portal/reorder", label: "Reorder advice", icon: Boxes }, { href: "/portal/orders", label: "Orders", icon: ClipboardList }, { href: "/portal/invoices", label: "Invoices", icon: FileText }, { href: "/portal/assistant", label: "SpiceChain AI", icon: MessageCircle }, { href: "/portal/batch-qr", label: "Batch QR", icon: ScanLine }, { href: "/portal/scan-log", label: "Scan log", icon: PackageSearch }];
-  if (role === "factory") return [{ href: "/portal", label: "Overview", icon: LayoutDashboard }, { href: "/portal/materials", label: "Materials", icon: Truck }, { href: "/portal/factory", label: "Production & quality", icon: Factory }, { href: "/portal/forecasts", label: "Forecasts", icon: Activity }, { href: "/portal/reorder", label: "Reorder advice", icon: Boxes }, { href: "/portal/orders", label: "Orders", icon: ClipboardList }, { href: "/portal/assistant", label: "SpiceChain AI", icon: MessageCircle }, { href: "/portal/batch-qr", label: "Batch QR", icon: ScanLine }];
+  if (role === "owner") return [{ href: "/portal", label: "Overview", icon: LayoutDashboard }, { href: "/portal/analytics", label: "Sales insight", icon: ChartNoAxesCombined }, { href: "/portal/products", label: "Products", icon: Tag }, { href: "/portal/materials", label: "Materials", icon: Truck }, { href: "/portal/factory", label: "Factory", icon: Factory }, { href: "/portal/warehouse", label: "Warehouse", icon: Warehouse }, { href: "/portal/forecasts", label: "Forecasts", icon: Activity }, { href: "/portal/reorder", label: "Reorder advice", icon: Boxes }, { href: "/portal/orders", label: "Orders", icon: ClipboardList }, { href: "/portal/invoices", label: "Invoices", icon: FileText }, { href: "/portal/assistant", label: "SpiceChain AI", icon: MessageCircle }, { href: "/portal/batch-qr", label: "Batch QR", icon: ScanLine }, { href: "/portal/scan-log", label: "Scan log", icon: PackageSearch }, { href: "/portal/recalls", label: "Recall Intel", icon: AlertTriangle }];
+  if (role === "factory") return [{ href: "/portal", label: "Overview", icon: LayoutDashboard }, { href: "/portal/materials", label: "Materials", icon: Truck }, { href: "/portal/factory", label: "Production & quality", icon: Factory }, { href: "/portal/forecasts", label: "Forecasts", icon: Activity }, { href: "/portal/reorder", label: "Reorder advice", icon: Boxes }, { href: "/portal/orders", label: "Orders", icon: ClipboardList }, { href: "/portal/assistant", label: "SpiceChain AI", icon: MessageCircle }, { href: "/portal/batch-qr", label: "Batch QR", icon: ScanLine }, { href: "/portal/recalls", label: "Recall Intel", icon: AlertTriangle }];
   if (role === "warehouse") return [{ href: "/portal", label: "Overview", icon: LayoutDashboard }, { href: "/portal/warehouse", label: "Stock alerts", icon: Warehouse }, { href: "/portal/reorder", label: "Reorder advice", icon: Boxes }, { href: "/portal/orders", label: "Orders", icon: ClipboardList }, { href: "/portal/invoices", label: "Invoices", icon: FileText }, { href: "/portal/forecasts", label: "Forecasts", icon: Activity }];
   if (["dealer", "distributor", "consumer"].includes(role)) return [...common, { href: "/shop", label: "Build an order", icon: ShoppingBasket }];
   return common;
@@ -42,6 +43,7 @@ const pages: Record<string, { title: string; subtitle: string }> = {
   assistant: { title: "Ask SpiceChain AI", subtitle: "Answers cite approved information; agent actions remain under your control." },
   "batch-qr": { title: "Batch QR print", subtitle: "Issue a one-time public trace link for a recorded batch." },
   "scan-log": { title: "Verification scans", subtitle: "Owner-only scan results with fingerprint fields returned by the API." },
+  recalls: { title: "Recall Intelligence", subtitle: "Bi-directional traceability from supplier lots to partners with human-approved notification drafts." },
 };
 
 export function PortalApp() {
@@ -81,5 +83,6 @@ export function PortalApp() {
       {key === "assistant" && <AssistantPanel/>}
       {key === "batch-qr" && <QrPanel/>}
       {key === "scan-log" && <ScanLogPanel/>}
+      {key === "recalls" && <RecallPanel role={role}/>}
     </div></section></div>;
 }

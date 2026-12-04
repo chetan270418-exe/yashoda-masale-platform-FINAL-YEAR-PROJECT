@@ -2,7 +2,7 @@
 
 **Document ID:** `YSC-API-1.0`  
 **Task:** `T-012` (M1 — Design)  
-**Machine-Readable Specification:** [`docs/api/openapi.json`](./openapi.json) (`OpenAPI 3.1.0`, `84` paths, `115` component schemas)
+**Machine-Readable Specification:** [`docs/api/openapi.json`](./openapi.json) (`OpenAPI 3.1.0`, `100` paths, `133` component schemas)
 
 ---
 
@@ -89,7 +89,12 @@
 | `POST` | `/api/v1/orders/{order_id}/return-decision` | `owner`, `warehouse`, `factory` | Inspect return (`restock`, `quarantine`, `scrap`) (`B7`) |
 | `GET` | `/api/v1/orders/invoices/all` | Customer (own) / Staff (all) | List invoices |
 | `GET` | `/api/v1/orders/invoices/{invoice_id}` | Customer (own) / Staff (all) | Invoice detail |
-| `POST` | `/api/v1/orders/invoices/{invoice_id}/pay` | Customer (own) / Staff (all) | Simulated payment record (`D-009`) |
+| `GET` | `/api/v1/orders/addresses/me` | Any Authenticated | Get customer's saved default delivery address |
+| `PUT` | `/api/v1/orders/addresses/me` | Any Authenticated | Save/update customer's default delivery address |
+| `POST` | `/api/v1/orders/{order_id}/payments/razorpay/create-order` | Customer (own) / Staff | Initiate Razorpay Checkout order (`razorpay_live` or local `simulator`) |
+| `POST` | `/api/v1/orders/{order_id}/payments/razorpay/simulate` | Customer (own) / Staff | Local offline simulator payment confirmation/failure (dev/test only) |
+| `POST` | `/api/v1/orders/{order_id}/payments/razorpay/verify` | Customer (own) / Staff | Verify HMAC-SHA256 signature and mark invoice `paid` |
+| `POST` | `/api/v1/orders/invoices/{invoice_id}/pay` | Customer (own) / Staff (all) | Simulated / Pay-on-Delivery settlement record (`D-009`) |
 | `GET` | `/api/v1/orders/{order_id}/invoices` | Customer (own) / Staff (all) | Invoice for order |
 | `POST` | `/api/v1/orders/{order_id}/invoices` | `owner`, `warehouse` | Manual invoice generation |
 | `GET` | `/api/v1/orders/{order_id}/shipments` | Customer (own) / Staff (all) | Shipments for order |
@@ -98,12 +103,12 @@
 | `PATCH` | `/api/v1/orders/shipments/{shipment_id}/status` | `owner`, `warehouse` | Update shipment status |
 | `POST` | `/api/v1/orders/shipments/{shipment_id}/events` | `owner`, `warehouse` | Append shipment checkpoint event |
 
-### 2.5 Procurement, Production, Traceability, Analytics, Audit, AI & Health
+### 2.5 Procurement, Production, Traceability, Recalls, Analytics, Audit, AI & Health
 - **Procurement (`/api/v1/procurement/*`):** `suppliers`, `raw-materials`, `receipts`, `lots` (`owner`/`factory` write; `owner`/`factory`/`warehouse` read).
-- **Production (`/api/v1/production/*`):** `plans`, `batches`, `transition`, `quantity`, `release`, `quality-checks`, `quality-decisions`, `quality-status`, `quality-parameters`, `state-machine` (`owner`/`factory` write; `owner`/`factory`/`warehouse` read).
-- **Traceability (`/api/v1/traceability/*`):** Public allow-listed `GET /{public_token}` (`30`/min rate limit), `POST /batches/{id}/token`, `/token/rotate`, `GET/POST /batches/{id}/events`, owner-only `GET /scans`.
+- **Production (`/api/v1/production/*`):** `plans`, `batches`, `transition`, `quantity`, `release`, `quality-checks`, `quality-decisions`, `quality-status`, `quality-parameters`, `state-machine`, batch-lot lineage (`GET/POST /batches/{id}/material-lots`), and COA Intelligence (`POST /coa/analyze`, `GET /coa`, `GET /coa/{id}`, `POST /coa/{id}/review`).
+- **Traceability & Recall Intelligence (`/api/v1/traceability/*`, `/api/v1/recalls/*`):** Public allow-listed `GET /{public_token}` (`30`/min rate limit), `POST /batches/{id}/token`, `/token/rotate`, `GET/POST /batches/{id}/events`, owner-only `GET /scans`, staff lineage queries (`GET /recalls/lineage/batch/{id}`, `/material-lot/{id}`, `/order/{id}`), and recall investigation lifecycle (`GET/POST /recalls`, `GET /recalls/{id}`, owner `POST /recalls/{id}/approve`, `/reject`).
 - **Analytics & Audit (`/api/v1/analytics/*`, `/api/v1/audit-logs`):** Owner-only `sales-summary`, `sales-summary.csv`, `slow-movers`, and `audit-logs`.
-- **AI (`/api/v1/ai/*`):** `POST /chat`, `POST /agent/query`, `GET/PATCH /drafts/*`, `POST /drafts/{id}/approve`, `/reject`, staff `GET /forecasts`, `/forecasts/series`, `/recommendations/reorder`, `/recommendations/expiry-risk`, owner-only `GET /tool-runs`.
+- **AI (`/api/v1/ai/*`):** `POST /chat`, `POST /agent/query`, `GET/PATCH /drafts/*`, `POST /drafts/{id}/approve`, `/reject`, staff `GET /forecasts`, `/forecasts/series`, `/recommendations/reorder` (with `WAPE`, shortfall & explainable rationale), `/recommendations/expiry-risk`, owner-only `GET /tool-runs`.
 - **Health (`/health`, `/api/v1/health/*`):** Public `live`, `ready`, `db`; owner-only `detailed`.
 
 ---

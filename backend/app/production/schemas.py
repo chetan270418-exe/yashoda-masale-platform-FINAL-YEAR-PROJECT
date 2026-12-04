@@ -9,7 +9,7 @@ Adheres to:
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -60,6 +60,38 @@ class ProductionPlanRead(BaseModel):
     created_at: datetime = Field(..., description="UTC creation timestamp")
 
 
+class BatchMaterialLotInput(BaseModel):
+    """Raw material lot consumed when producing a batch."""
+
+    material_lot_id: uuid.UUID = Field(..., description="Source raw material lot UUID")
+    quantity_used: Decimal = Field(
+        ...,
+        gt=Decimal("0"),
+        decimal_places=3,
+        description="Quantity consumed from the raw material lot",
+    )
+    notes: str | None = Field(None, max_length=500)
+
+
+class BatchMaterialLotRead(BaseModel):
+    """Linked raw material lot and supplier provenance for a production batch."""
+
+    model_config = ConfigDict(ser_json_decimal="string")
+
+    id: uuid.UUID
+    batch_id: uuid.UUID
+    material_lot_id: uuid.UUID
+    lot_code: str
+    raw_material_id: uuid.UUID
+    raw_material_name: str
+    unit: str
+    supplier_id: uuid.UUID
+    supplier_name: str
+    quantity_used: Decimal
+    notes: str | None = None
+    created_at: datetime
+
+
 class BatchCreate(BaseModel):
     """Payload for creating a production batch from a plan."""
 
@@ -77,6 +109,11 @@ class BatchCreate(BaseModel):
         gt=Decimal("0"),
         decimal_places=3,
         description="Produced quantity, when it is already known (Numeric 14, 3)",
+    )
+    material_lots: list[BatchMaterialLotInput] | None = Field(
+        None,
+        max_length=50,
+        description="Optional raw material lots consumed in this production batch",
     )
 
     model_config = ConfigDict(
@@ -350,3 +387,56 @@ class BatchQualityStatus(BaseModel):
     failed: list[str] = Field(
         default_factory=list, description="Parameter codes whose latest check failed"
     )
+
+
+class CoaAnalyzeRequest(BaseModel):
+    """Supplier COA upload payload (magic-byte verified; PDF/PNG/JPEG <= 5 MB)."""
+
+    filename: str = Field(..., min_length=1, max_length=255)
+    content_base64: str = Field(
+        ...,
+        min_length=4,
+        max_length=8_000_000,
+        description="Base64-encoded PDF, PNG, or JPEG document bytes (max 5 MB decoded)",
+    )
+    content_type: str | None = Field(None, max_length=80)
+    batch_id: uuid.UUID | None = Field(None, description="Optional production batch UUID")
+    supplier_id: uuid.UUID | None = Field(None, description="Optional supplier UUID")
+
+
+class CoaReviewRequest(BaseModel):
+    """Mandatory human QC approval/rejection of an AI COA analysis."""
+
+    decision: Literal["approved", "rejected"]
+    review_remarks: str | None = Field(None, max_length=1000)
+    record_quality_checks: bool = Field(
+        False,
+        description=(
+            "When approved and batch_id is linked, copy matched numeric COA measurements "
+            "into batch quality_checks (limits still apply strictly)."
+        ),
+    )
+
+
+class CoaAnalysisRead(BaseModel):
+    """Read schema for an AI-assisted COA document analysis."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    batch_id: uuid.UUID | None = None
+    supplier_id: uuid.UUID | None = None
+    original_filename: str
+    content_type: str
+    file_size_bytes: int
+    file_sha256: str
+    extracted_data: dict[str, Any] = Field(default_factory=dict)
+    threshold_comparison: list[dict[str, Any]] = Field(default_factory=list)
+    ai_summary: str
+    overall_status: str
+    safety_warning: str
+    uploaded_by: uuid.UUID
+    reviewed_by: uuid.UUID | None = None
+    review_remarks: str | None = None
+    reviewed_at: datetime | None = None
+    created_at: datetime

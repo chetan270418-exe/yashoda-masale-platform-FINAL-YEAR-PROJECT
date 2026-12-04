@@ -69,6 +69,15 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_timeout_seconds: int = 15
 
+    # Razorpay Hosted Checkout (Rule 91 / D-009: zero card data stored).
+    # Leave empty or set to "simulator" to run the offline Test Simulator fallback.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_api_base: str = "https://api.razorpay.com/v1"
+
+    # Unserved directory outside static hosting for supplier COA uploads (Phase 4).
+    coa_upload_dir: str = "uploads/coa"
+
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
         """Refuse in non-local environments if JWT_SECRET is empty or uses dev default."""

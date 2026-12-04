@@ -57,6 +57,7 @@ class ForecastEvaluationItem(BaseModel):
     mae: Decimal
     rmse: Decimal
     mape: Decimal | None
+    wape: Decimal | None = None
     test_period: str
     notes: str | None
     # Scale-free skill score against the seasonal naive baseline. Below 1 means
@@ -70,6 +71,9 @@ class ReorderRecommendationItem(BaseModel):
     product_name: str
     available_stock: float
     monthly_forecast: float
+    predicted_monthly_demand: float
+    expected_shortfall: float
+    recommended_action: str
     daily_demand: float
     lead_time_days: int
     safety_stock: float
@@ -77,6 +81,10 @@ class ReorderRecommendationItem(BaseModel):
     reorder_needed: bool
     recommended_order_quantity: float
     forecast_source: str = "seasonal_naive"
+    earliest_expiry_date: date | None = None
+    expiring_stock_30d: float = 0.0
+    supplier_name: str | None = None
+    explanation: str = ""
 
 
 class BatchExpiryRiskItem(BaseModel):

@@ -7,12 +7,98 @@ Adheres to:
 - Rule 48: Idempotency key uniqueness and replay
 """
 
+import re
 import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def _normalize_indian_phone(raw: str) -> str:
+    digits = re.sub(r"\D+", "", (raw or "").strip())
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if not re.fullmatch(r"[6-9]\d{9}", digits):
+        raise ValueError("Phone must be a valid 10-digit Indian mobile number.")
+    return digits
+
+
+def _normalize_indian_pin(raw: str) -> str:
+    cleaned = re.sub(r"\s+", "", (raw or "").strip())
+    if not re.fullmatch(r"[1-9]\d{5}", cleaned):
+        raise ValueError("Postal code must be a valid 6-digit Indian PIN code.")
+    return cleaned
+
+
+class ShippingAddressInput(BaseModel):
+    """Validated Indian delivery address for order checkout."""
+
+    recipient_name: str = Field(..., min_length=2, max_length=120)
+    phone: str = Field(
+        ...,
+        min_length=10,
+        max_length=20,
+        description="10-digit Indian mobile number (optionally prefixed with +91).",
+    )
+    address_line1: str = Field(..., min_length=4, max_length=200)
+    address_line2: str | None = Field(None, max_length=200)
+    city: str = Field(..., min_length=2, max_length=100)
+    state: str = Field(..., min_length=2, max_length=100)
+    postal_code: str = Field(
+        ...,
+        min_length=6,
+        max_length=12,
+        description="6-digit Indian PIN code.",
+    )
+
+    @field_validator("recipient_name", "address_line1", "city", "state")
+    @classmethod
+    def _strip_required_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be blank.")
+        return cleaned
+
+    @field_validator("address_line2")
+    @classmethod
+    def _strip_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+    @field_validator("phone")
+    @classmethod
+    def _validate_phone(cls, value: str) -> str:
+        return _normalize_indian_phone(value)
+
+    @field_validator("postal_code")
+    @classmethod
+    def _validate_postal_code(cls, value: str) -> str:
+        return _normalize_indian_pin(value)
+
+
+class UserAddressRead(BaseModel):
+    """Read schema for a user's saved default delivery address."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    user_id: uuid.UUID
+    recipient_name: str
+    phone: str
+    address_line1: str
+    address_line2: str | None = None
+    city: str
+    state: str
+    postal_code: str
+    is_default: bool = True
+    created_at: datetime
+    updated_at: datetime
 
 
 class OrderItemCreate(BaseModel):
@@ -63,6 +149,18 @@ class OrderCreate(BaseModel):
     warehouse_id: uuid.UUID | None = Field(
         None,
         description="Optional preferred warehouse UUID for stock reservation.",
+    )
+    shipping_address: ShippingAddressInput | None = Field(
+        None,
+        description="Optional delivery address captured at checkout.",
+    )
+    save_address: bool = Field(
+        True,
+        description="Remember shipping_address as the user's default address when provided.",
+    )
+    payment_option: Literal["razorpay_online", "pay_on_delivery"] | None = Field(
+        None,
+        description="Selected checkout payment option ('razorpay_online' or 'pay_on_delivery').",
     )
 
     @field_validator("items")
@@ -139,6 +237,16 @@ class OrderRead(BaseModel):
     )
     currency: str = Field("INR", description="ISO currency code")
     idempotency_key: str | None = Field(None, description="Idempotency key for request replay")
+    recipient_name: str | None = Field(None, description="Delivery recipient name")
+    shipping_phone: str | None = Field(None, description="Delivery contact phone")
+    shipping_address_line1: str | None = Field(None, description="Delivery street address line 1")
+    shipping_address_line2: str | None = Field(None, description="Delivery street address line 2")
+    shipping_city: str | None = Field(None, description="Delivery city")
+    shipping_state: str | None = Field(None, description="Delivery state")
+    shipping_postal_code: str | None = Field(None, description="Delivery 6-digit PIN code")
+    payment_method_preference: str | None = Field(
+        None, description="Preferred payment flow ('razorpay_online' or 'pay_on_delivery')"
+    )
     created_at: datetime = Field(..., description="UTC creation timestamp")
     updated_at: datetime = Field(..., description="UTC last updated timestamp")
     items: list[OrderItemRead] = Field(
@@ -300,6 +408,8 @@ class InvoiceRead(BaseModel):
     payment_status: str
     payment_method: str | None = None
     payment_reference: str | None = None
+    razorpay_order_id: str | None = None
+    razorpay_payment_id: str | None = None
     paid_at: datetime | None = None
     notes: str | None = None
     created_at: datetime
@@ -406,3 +516,45 @@ class ShipmentStatusUpdateRequest(BaseModel):
     )
     location: str | None = Field(None, max_length=100)
     description: str | None = Field(None, max_length=255)
+
+
+class RazorpayOrderCreateResponse(BaseModel):
+    """Response from initiating Razorpay Hosted Checkout or Simulator session."""
+
+    order_id: uuid.UUID
+    invoice_id: uuid.UUID
+    razorpay_order_id: str
+    amount_paise: int
+    currency: str = "INR"
+    key_id: str
+    mode: Literal["razorpay_live", "simulator"]
+    prefill_name: str | None = None
+    prefill_email: str | None = None
+    prefill_phone: str | None = None
+
+
+class RazorpaySimulateRequest(BaseModel):
+    """Offline test simulator payload (zero raw card data stored; D-009)."""
+
+    channel: Literal["card", "upi", "netbanking"] = "upi"
+    outcome: Literal["success", "failure"] = "success"
+
+
+class RazorpaySimulateResponse(BaseModel):
+    """Result from offline Razorpay Test Simulator."""
+
+    razorpay_order_id: str
+    razorpay_payment_id: str | None = None
+    razorpay_signature: str | None = None
+    channel: str
+    outcome: str
+    message: str
+
+
+class RazorpayVerifyRequest(BaseModel):
+    """HMAC-SHA256 verification payload returned by Razorpay Checkout or Test Simulator."""
+
+    razorpay_order_id: str = Field(..., min_length=4, max_length=80)
+    razorpay_payment_id: str = Field(..., min_length=4, max_length=80)
+    razorpay_signature: str = Field(..., min_length=16, max_length=256)
+    channel: Literal["card", "upi", "netbanking", "razorpay"] = "razorpay"

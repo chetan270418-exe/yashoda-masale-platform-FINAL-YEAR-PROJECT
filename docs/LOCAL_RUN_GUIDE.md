@@ -32,7 +32,7 @@ Both databases (`yashoda_masale` and `yashoda_masale_test`) already exist.
 ```powershell
 cd backend
 $env:PYTHONPATH = (Get-Location).Path     # the scripts import the "app" package
-python -m alembic upgrade head             # schema -> 0009_order_hardening_invoices
+python -m alembic upgrade head             # schema -> 0011_coa_and_recall_lineage
 python scripts/seed_roles.py               # the six canonical roles
 python scripts/seed_catalog.py             # catalogue, price lists, variants
 python scripts/seed_inventory.py           # warehouses

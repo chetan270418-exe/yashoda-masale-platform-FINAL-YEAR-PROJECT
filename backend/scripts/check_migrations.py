@@ -50,6 +50,10 @@ EXPECTED_TABLES = {
     "invoices",
     "shipments",
     "shipment_events",
+    "user_addresses",
+    "batch_material_lots",
+    "coa_analyses",
+    "recall_investigations",
 }
 
 

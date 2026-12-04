@@ -9,6 +9,12 @@ Implements:
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
+import urllib.error
+import urllib.request
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -24,9 +30,10 @@ from app.auth.models import User
 from app.catalog import repository as catalog_repo
 from app.catalog.models import PriceListItem
 from app.catalog.service import resolve_price_list_name_for_role
+from app.core.config import get_settings
 from app.core.errors import AppError
-from app.orders.models import Invoice, Order, OrderItem, Shipment, ShipmentEvent
-from app.orders.schemas import OrderCreate
+from app.orders.models import Invoice, Order, OrderItem, Shipment, ShipmentEvent, UserAddress
+from app.orders.schemas import OrderCreate, ShippingAddressInput
 
 if TYPE_CHECKING:
     from app.inventory.models import Warehouse
@@ -92,6 +99,34 @@ def _payload_matches(order: Order, customer_id: uuid.UUID, data: OrderCreate) ->
 
     if getattr(data, "order_type", None) and order.order_type != data.order_type:
         return False
+
+    if getattr(data, "payment_option", None) is not None and (
+        order.payment_method_preference != data.payment_option
+    ):
+        return False
+
+    addr = getattr(data, "shipping_address", None)
+    if addr is not None:
+        existing_addr = (
+            order.recipient_name,
+            order.shipping_phone,
+            order.shipping_address_line1,
+            order.shipping_address_line2,
+            order.shipping_city,
+            order.shipping_state,
+            order.shipping_postal_code,
+        )
+        incoming_addr = (
+            addr.recipient_name,
+            addr.phone,
+            addr.address_line1,
+            addr.address_line2,
+            addr.city,
+            addr.state,
+            addr.postal_code,
+        )
+        if existing_addr != incoming_addr:
+            return False
 
     incoming_quantities: dict[uuid.UUID, Decimal] = {}
     for item in data.items:
@@ -239,6 +274,9 @@ def create_order(
         )
         order_items.append(order_item)
 
+    addr = getattr(payload, "shipping_address", None)
+    payment_opt = getattr(payload, "payment_option", None)
+
     order = Order(
         id=order_id,
         order_number=order_number,
@@ -248,10 +286,41 @@ def create_order(
         idempotency_key=key,
         total_amount=total_amount.quantize(Decimal("0.01")),
         currency="INR",
+        recipient_name=addr.recipient_name if addr else None,
+        shipping_phone=addr.phone if addr else None,
+        shipping_address_line1=addr.address_line1 if addr else None,
+        shipping_address_line2=addr.address_line2 if addr else None,
+        shipping_city=addr.city if addr else None,
+        shipping_state=addr.state if addr else None,
+        shipping_postal_code=addr.postal_code if addr else None,
+        payment_method_preference=payment_opt,
         items=order_items,
     )
 
     db.add(order)
+
+    if addr and getattr(payload, "save_address", True):
+        upsert_saved_shipping_address(db, user.id, addr, commit=False)
+
+    if payment_opt in ("pay_on_delivery", "razorpay_online"):
+        note = (
+            "Pay on Delivery (Cash or UPI/QR at Door)"
+            if payment_opt == "pay_on_delivery"
+            else "Razorpay Hosted Checkout initiated"
+        )
+        db.add(
+            Invoice(
+                id=uuid.uuid4(),
+                order_id=order.id,
+                customer_id=user.id,
+                invoice_number=generate_invoice_number(),
+                total_amount=order.total_amount,
+                currency=order.currency,
+                payment_status="unpaid",
+                payment_method=payment_opt,
+                notes=note,
+            )
+        )
 
     # 4. Atomic commit with concurrency collision protection
     try:
@@ -1337,3 +1406,343 @@ def get_shipments_by_order_id(db: Session, order_id: uuid.UUID | str) -> list[Sh
         .unique()
         .all()
     )
+
+
+# -----------------------------------------------------------------------------
+# Phase 2: Saved Shipping Addresses & Razorpay Hosted Checkout / Simulator
+# -----------------------------------------------------------------------------
+
+
+def get_saved_shipping_address(db: Session, user_id: uuid.UUID) -> UserAddress | None:
+    """Return the user's saved default delivery address, if any."""
+    return db.scalar(
+        select(UserAddress)
+        .where(UserAddress.user_id == user_id, UserAddress.is_default.is_(True))
+        .order_by(UserAddress.updated_at.desc())
+        .limit(1)
+    )
+
+
+def upsert_saved_shipping_address(
+    db: Session,
+    user_id: uuid.UUID,
+    data: ShippingAddressInput,
+    *,
+    commit: bool = True,
+) -> UserAddress:
+    """Create or update the user's saved default delivery address."""
+    existing = get_saved_shipping_address(db, user_id)
+    if existing:
+        existing.recipient_name = data.recipient_name
+        existing.phone = data.phone
+        existing.address_line1 = data.address_line1
+        existing.address_line2 = data.address_line2
+        existing.city = data.city
+        existing.state = data.state
+        existing.postal_code = data.postal_code
+        existing.is_default = True
+        target = existing
+    else:
+        target = UserAddress(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            recipient_name=data.recipient_name,
+            phone=data.phone,
+            address_line1=data.address_line1,
+            address_line2=data.address_line2,
+            city=data.city,
+            state=data.state,
+            postal_code=data.postal_code,
+            is_default=True,
+        )
+        db.add(target)
+
+    if commit:
+        db.commit()
+        db.refresh(target)
+    else:
+        db.flush()
+    return target
+
+
+def _is_live_razorpay_configured() -> bool:
+    settings = get_settings()
+    key_id = (settings.razorpay_key_id or "").strip()
+    secret = (settings.razorpay_key_secret or "").strip()
+    if not key_id or not secret:
+        return False
+    lowered_id = key_id.lower()
+    lowered_sec = secret.lower()
+    if lowered_id.startswith(("simulator", "mock")) or lowered_sec.startswith(
+        ("simulator", "mock", "change-me")
+    ):
+        return False
+    return True
+
+
+def _simulator_hmac_secret() -> str:
+    return f"yashoda-rzp-sim:{get_settings().jwt_secret}"
+
+
+def _compute_razorpay_signature(secret: str, rzp_order_id: str, rzp_payment_id: str) -> str:
+    payload = f"{rzp_order_id}|{rzp_payment_id}".encode()
+    return hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
+
+
+def create_razorpay_checkout_order(
+    db: Session,
+    order_id: uuid.UUID | str,
+    actor: User,
+) -> dict[str, Any]:
+    """Initiate a Razorpay order (live Test/Prod API or offline Test Simulator fallback).
+
+    Strictly enforces Decimal->paise rounding (B12) and never accepts or stores raw card data.
+    """
+    settings = get_settings()
+    order_uuid = uuid.UUID(str(order_id))
+    order = db.scalar(select(Order).where(Order.id == order_uuid).with_for_update(of=Order))
+    if not order:
+        raise AppError("ORDER_NOT_FOUND", f"Order '{order_uuid}' was not found.", 404)
+    if order.status == OrderStatus.CANCELLED.value:
+        raise AppError("ORDER_CANCELLED", "Cannot pay for a cancelled order.", 400)
+
+    invoice = db.scalar(
+        select(Invoice).where(Invoice.order_id == order.id).with_for_update(of=Invoice)
+    )
+    if not invoice:
+        invoice = Invoice(
+            id=uuid.uuid4(),
+            order_id=order.id,
+            customer_id=order.customer_id,
+            invoice_number=generate_invoice_number(),
+            total_amount=order.total_amount,
+            currency=order.currency,
+            payment_status="unpaid",
+            payment_method="razorpay_online",
+            notes="Razorpay Hosted Checkout initiated",
+        )
+        db.add(invoice)
+        db.flush()
+
+    if invoice.payment_status == "paid":
+        raise AppError("ALREADY_PAID", f"Invoice '{invoice.invoice_number}' is already paid.", 400)
+    if invoice.total_amount <= Decimal("0.00"):
+        raise AppError("INVALID_INVOICE_AMOUNT", "Invoice amount must be positive.", 400)
+
+    amount_paise = int((Decimal(str(invoice.total_amount)) * Decimal("100")).quantize(Decimal("1")))
+    live_mode = _is_live_razorpay_configured()
+
+    if live_mode:
+        auth_bytes = f"{settings.razorpay_key_id}:{settings.razorpay_key_secret}".encode()
+        auth_header = f"Basic {base64.b64encode(auth_bytes).decode('ascii')}"
+        req_body = json.dumps(
+            {
+                "amount": amount_paise,
+                "currency": invoice.currency or "INR",
+                "receipt": invoice.invoice_number,
+                "notes": {"order_number": order.order_number},
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            f"{settings.razorpay_api_base.rstrip('/')}/orders",
+            data=req_body,
+            headers={"Content-Type": "application/json", "Authorization": auth_header},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                rzp_data = json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            raise AppError(
+                "PAYMENT_GATEWAY_ERROR",
+                "Unable to initialize Razorpay checkout order. "
+                "Check Razorpay credentials or use simulator mode.",
+                502,
+            ) from exc
+        rzp_order_id = str(rzp_data.get("id") or "")
+        if not rzp_order_id:
+            raise AppError("PAYMENT_GATEWAY_ERROR", "Razorpay returned no order ID.", 502)
+        key_id = settings.razorpay_key_id.strip()
+        mode = "razorpay_live"
+    else:
+        rzp_order_id = f"order_sim_{uuid.uuid4().hex[:16]}"
+        key_id = "rzp_test_simulator"
+        mode = "simulator"
+
+    invoice.razorpay_order_id = rzp_order_id
+    if not order.payment_method_preference:
+        order.payment_method_preference = "razorpay_online"
+
+    log_action(
+        db,
+        actor_id=actor.id,
+        action="CREATE_RAZORPAY_ORDER",
+        entity="invoices",
+        entity_id=invoice.id,
+        before=None,
+        after={
+            "order_id": str(order.id),
+            "razorpay_order_id": rzp_order_id,
+            "amount_paise": amount_paise,
+            "mode": mode,
+        },
+    )
+    db.commit()
+
+    return {
+        "order_id": order.id,
+        "invoice_id": invoice.id,
+        "razorpay_order_id": rzp_order_id,
+        "amount_paise": amount_paise,
+        "currency": invoice.currency or "INR",
+        "key_id": key_id,
+        "mode": mode,
+        "prefill_name": order.recipient_name or actor.full_name,
+        "prefill_email": actor.email,
+        "prefill_phone": order.shipping_phone,
+    }
+
+
+def simulate_razorpay_payment(
+    db: Session,
+    order_id: uuid.UUID | str,
+    *,
+    channel: str,
+    outcome: str,
+) -> dict[str, Any]:
+    """Generate a test simulator payment confirmation or failure without touching real gateways."""
+    settings = get_settings()
+    if _is_live_razorpay_configured() or settings.environment != "local":
+        raise AppError(
+            "SIMULATOR_UNAVAILABLE",
+            "Offline Razorpay simulator is disabled when live keys are active "
+            "or outside local environment.",
+            400,
+        )
+
+    order_uuid = uuid.UUID(str(order_id))
+    invoice = db.scalar(select(Invoice).where(Invoice.order_id == order_uuid))
+    if not invoice or not invoice.razorpay_order_id:
+        raise AppError(
+            "RAZORPAY_ORDER_NOT_FOUND",
+            "Initiate Razorpay checkout before simulating payment.",
+            404,
+        )
+    if not invoice.razorpay_order_id.startswith("order_sim_"):
+        raise AppError(
+            "SIMULATOR_MISMATCH",
+            "This invoice was initialized for live Razorpay checkout, not simulator mode.",
+            400,
+        )
+    if invoice.payment_status == "paid":
+        raise AppError("ALREADY_PAID", f"Invoice '{invoice.invoice_number}' is already paid.", 400)
+
+    if outcome == "failure":
+        return {
+            "razorpay_order_id": invoice.razorpay_order_id,
+            "razorpay_payment_id": None,
+            "razorpay_signature": None,
+            "channel": channel,
+            "outcome": "failure",
+            "message": f"Simulated {channel.upper()} payment failure. Invoice remains unpaid.",
+        }
+
+    pay_id = f"pay_sim_{uuid.uuid4().hex[:16]}"
+    sig = _compute_razorpay_signature(_simulator_hmac_secret(), invoice.razorpay_order_id, pay_id)
+    return {
+        "razorpay_order_id": invoice.razorpay_order_id,
+        "razorpay_payment_id": pay_id,
+        "razorpay_signature": sig,
+        "channel": channel,
+        "outcome": "success",
+        "message": f"Simulated {channel.upper()} authorization generated; ready for verification.",
+    }
+
+
+def verify_razorpay_payment(
+    db: Session,
+    order_id: uuid.UUID | str,
+    *,
+    razorpay_order_id: str,
+    razorpay_payment_id: str,
+    razorpay_signature: str,
+    channel: str,
+    actor_id: uuid.UUID,
+) -> Invoice:
+    """Verify Razorpay HMAC-SHA256 payment signature and mark the invoice paid atomically."""
+    settings = get_settings()
+    order_uuid = uuid.UUID(str(order_id))
+
+    order = db.scalar(select(Order).where(Order.id == order_uuid).with_for_update(of=Order))
+    if not order:
+        raise AppError("ORDER_NOT_FOUND", f"Order '{order_uuid}' was not found.", 404)
+    if order.status == OrderStatus.CANCELLED.value:
+        raise AppError("ORDER_CANCELLED", "Cannot verify payment for a cancelled order.", 400)
+
+    invoice = db.scalar(
+        select(Invoice).where(Invoice.order_id == order.id).with_for_update(of=Invoice)
+    )
+    if not invoice:
+        raise AppError("INVOICE_NOT_FOUND", f"No invoice issued for order '{order.id}'.", 404)
+    if invoice.payment_status == "paid":
+        raise AppError("ALREADY_PAID", f"Invoice '{invoice.invoice_number}' is already paid.", 400)
+    if not invoice.razorpay_order_id or invoice.razorpay_order_id != razorpay_order_id:
+        raise AppError(
+            "RAZORPAY_ORDER_MISMATCH",
+            "Razorpay order ID does not match the active checkout session for this order.",
+            400,
+        )
+
+    live_mode = _is_live_razorpay_configured()
+    if razorpay_order_id.startswith("order_sim_"):
+        if live_mode or settings.environment != "local":
+            raise AppError(
+                "SIMULATOR_UNAVAILABLE",
+                "Simulator payment tokens cannot be verified outside local simulator mode.",
+                400,
+            )
+        secret = _simulator_hmac_secret()
+    elif live_mode:
+        secret = settings.razorpay_key_secret.strip()
+    else:
+        raise AppError(
+            "PAYMENT_GATEWAY_NOT_CONFIGURED",
+            "Razorpay secret key is not configured for live order verification.",
+            400,
+        )
+
+    expected_signature = _compute_razorpay_signature(secret, razorpay_order_id, razorpay_payment_id)
+    if not hmac.compare_digest(expected_signature, razorpay_signature.strip()):
+        raise AppError(
+            "INVALID_PAYMENT_SIGNATURE",
+            "Razorpay payment signature verification failed.",
+            400,
+        )
+
+    old_status = invoice.payment_status
+    invoice.payment_status = "paid"
+    invoice.payment_method = f"razorpay_{channel}"
+    invoice.payment_reference = razorpay_payment_id
+    invoice.razorpay_payment_id = razorpay_payment_id
+    invoice.paid_at = datetime.now(UTC)
+    order.payment_method_preference = "razorpay_online"
+
+    log_action(
+        db,
+        actor_id=actor_id,
+        action="RECORD_PAYMENT",
+        entity="invoices",
+        entity_id=invoice.id,
+        before={"payment_status": old_status},
+        after={
+            "payment_status": "paid",
+            "payment_method": invoice.payment_method,
+            "payment_reference": invoice.payment_reference,
+            "razorpay_order_id": razorpay_order_id,
+            "razorpay_payment_id": razorpay_payment_id,
+            "amount": str(invoice.total_amount),
+        },
+    )
+    db.commit()
+    db.refresh(invoice)
+    return invoice

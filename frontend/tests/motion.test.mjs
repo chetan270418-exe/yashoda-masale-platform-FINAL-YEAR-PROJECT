@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  adaptiveParticleCount,
   buildParticles,
   clamp01,
   computeFlipTransform,
   easeInOutCubic,
   easeOutCubic,
+  horizontalRailDistance,
   lerp,
   mapRange,
   mulberry32,
@@ -166,4 +168,19 @@ test("typedWordCount reveals words cleanly and caps long replies", () => {
   assert.equal(typedWordCount(0, 0), 0);
   assert.equal(typedWordCount(5000, 12), 12);
   assert.equal(typedWordCount(2200, 200, 2200, 34), 200);
+});
+
+test("adaptiveParticleCount scales down cleanly for mobile, low-power, and reduced motion", () => {
+  assert.equal(adaptiveParticleCount(26, 1440, false, false), 26);
+  assert.equal(adaptiveParticleCount(26, 390, false, false), 10);
+  assert.equal(adaptiveParticleCount(26, 768, false, false), 16);
+  assert.equal(adaptiveParticleCount(26, 1440, false, true), 18);
+  assert.equal(adaptiveParticleCount(26, 1440, true, false), 0);
+  assert.equal(adaptiveParticleCount(0, 1440, false, false), 0);
+});
+
+test("horizontalRailDistance never returns negative values", () => {
+  assert.equal(horizontalRailDistance(2400, 1280), 1120);
+  assert.equal(horizontalRailDistance(1100, 1280), 0);
+  assert.equal(horizontalRailDistance(Number.NaN, 1280), 0);
 });

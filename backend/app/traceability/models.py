@@ -17,9 +17,13 @@ from datetime import datetime
 from enum import Enum
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import JSON
 
 from app.core.db import Base
+
+JSON_TYPE = JSON().with_variant(postgresql.JSONB, "postgresql")
 
 
 class BatchEventType(str, Enum):
@@ -109,10 +113,66 @@ class VerificationScan(Base):
         return f"<VerificationScan result={self.result} batch={self.batch_id}>"
 
 
+class RecallInvestigation(Base):
+    """Human-in-the-loop recall investigation and notification drafts (Phase 5 / Rules §8)."""
+
+    __tablename__ = "recall_investigations"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    recall_code: Mapped[str] = mapped_column(String(60), unique=True, nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    trigger_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    trigger_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(
+        String(20), default="high", server_default="high", nullable=False
+    )
+    status: Mapped[str] = mapped_column(
+        String(30), default="draft", server_default="draft", nullable=False
+    )
+    trace_graph: Mapped[dict] = mapped_column(JSON_TYPE, nullable=False, default=dict)
+    impact_summary: Mapped[dict] = mapped_column(JSON_TYPE, nullable=False, default=dict)
+    ai_report: Mapped[str] = mapped_column(Text, nullable=False)
+    notification_drafts: Mapped[list] = mapped_column(JSON_TYPE, nullable=False, default=list)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    approved_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approval_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "trigger_type IN ('material_lot', 'production_batch', 'supplier')",
+            name="ck_recall_trigger_type",
+        ),
+        CheckConstraint(
+            "severity IN ('low', 'medium', 'high', 'critical')",
+            name="ck_recall_severity",
+        ),
+        CheckConstraint(
+            "status IN ('draft', 'approved', 'notifications_sent', 'closed', 'cancelled')",
+            name="ck_recall_status",
+        ),
+    )
+
+    def __repr__(self) -> str:
+        return f"<RecallInvestigation {self.recall_code} status={self.status}>"
+
+
 __all__ = [
     "BATCH_EVENT_TYPE_VALUES",
     "SCAN_RESULTS",
     "BatchEvent",
     "BatchEventType",
+    "RecallInvestigation",
     "VerificationScan",
 ]

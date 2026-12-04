@@ -1,4 +1,15 @@
-import type { Category, Order, Product, TraceabilityRecord, User } from "@/lib/types";
+import type {
+  Category,
+  Invoice,
+  Order,
+  Product,
+  RazorpayOrderSession,
+  RazorpaySimulateResponse,
+  ShippingAddressInput,
+  TraceabilityRecord,
+  User,
+  UserAddress,
+} from "@/lib/types";
 import { formatMoney, multiplyMoney, sumMoney } from "@/lib/money.mjs";
 import { apiErrorMessage, isJwtExpired } from "@/lib/api-errors.mjs";
 
@@ -76,11 +87,68 @@ export async function getMe(): Promise<User> {
   return apiRequest<User>("/auth/me");
 }
 
-export async function createOrder(items: Array<{ variant_id: string; quantity: string }>, orderType = "sales"): Promise<Order> {
+export async function createOrder(
+  items: Array<{ variant_id: string; quantity: string }>,
+  orderType = "sales",
+  options?: {
+    shippingAddress?: ShippingAddressInput;
+    saveAddress?: boolean;
+    paymentOption?: "razorpay_online" | "pay_on_delivery";
+  },
+): Promise<Order> {
   return apiRequest<Order>("/orders", {
     method: "POST",
     headers: { "Idempotency-Key": crypto.randomUUID() },
-    body: JSON.stringify({ items, order_type: orderType }),
+    body: JSON.stringify({
+      items,
+      order_type: orderType,
+      ...(options?.shippingAddress ? { shipping_address: options.shippingAddress } : {}),
+      ...(options?.saveAddress !== undefined ? { save_address: options.saveAddress } : {}),
+      ...(options?.paymentOption ? { payment_option: options.paymentOption } : {}),
+    }),
+  });
+}
+
+export async function getSavedShippingAddress(): Promise<UserAddress | null> {
+  return apiRequest<UserAddress | null>("/orders/shipping-address");
+}
+
+export async function saveShippingAddress(address: ShippingAddressInput): Promise<UserAddress> {
+  return apiRequest<UserAddress>("/orders/shipping-address", {
+    method: "PUT",
+    body: JSON.stringify(address),
+  });
+}
+
+export async function createRazorpayOrder(orderId: string): Promise<RazorpayOrderSession> {
+  return apiRequest<RazorpayOrderSession>(`/orders/${encodeURIComponent(orderId)}/payments/razorpay/create-order`, {
+    method: "POST",
+  });
+}
+
+export async function simulateRazorpayPayment(
+  orderId: string,
+  channel: "card" | "upi" | "netbanking",
+  outcome: "success" | "failure",
+): Promise<RazorpaySimulateResponse> {
+  return apiRequest<RazorpaySimulateResponse>(`/orders/${encodeURIComponent(orderId)}/payments/razorpay/simulate`, {
+    method: "POST",
+    body: JSON.stringify({ channel, outcome }),
+  });
+}
+
+export async function verifyRazorpayPayment(
+  orderId: string,
+  payload: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+    channel: "card" | "upi" | "netbanking" | "razorpay";
+  },
+): Promise<Invoice> {
+  return apiRequest<Invoice>(`/orders/${encodeURIComponent(orderId)}/payments/razorpay/verify`, {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }
 

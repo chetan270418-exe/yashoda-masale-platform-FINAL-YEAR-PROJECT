@@ -15,6 +15,7 @@ from app.inventory import router as inventory_router
 from app.orders import router as orders_router
 from app.procurement.router import router as procurement_router
 from app.production.router import router as production_router
+from app.traceability.recall_router import router as recall_router
 from app.traceability.router import router as traceability_router
 
 
@@ -39,6 +40,7 @@ def create_app() -> FastAPI:
     app.include_router(procurement_router)
     app.include_router(production_router)
     app.include_router(traceability_router)
+    app.include_router(recall_router)
     app.include_router(analytics_router)
     app.include_router(audit_router)
     return app

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
+import { horizontalRailDistance } from "@/lib/motion/progress.mjs";
 import { useScrollTimeline } from "@/lib/motion/use-scroll-timeline";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { SplitText } from "@/components/motion/split-text";
@@ -64,66 +65,69 @@ const CARDS: Card[] = [
 
 export function SpiceGallery() {
   const sectionRef = useRef<HTMLElement>(null);
+  const pinRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
 
   const onUpdate = useCallback(({ progress }: { progress: number }) => {
     const rail = railRef.current;
-    const stage = sectionRef.current;
+    const stage = pinRef.current;
     if (!rail || !stage || reduced) return;
-    const distance = Math.max(0, rail.scrollWidth - stage.clientWidth);
+    const distance = horizontalRailDistance(rail.scrollWidth, stage.clientWidth);
     stage.style.setProperty("--rail-shift", `${(progress * distance).toFixed(1)}px`);
   }, [reduced]);
 
   useEffect(() => {
-    if (reduced && sectionRef.current) {
-      sectionRef.current.style.setProperty("--rail-shift", "0px");
+    if (reduced && pinRef.current) {
+      pinRef.current.style.setProperty("--rail-shift", "0px");
     }
   }, [reduced]);
 
-  useScrollTimeline(sectionRef, { phases: 1, disabled: reduced, onUpdate });
+  useScrollTimeline(pinRef, { phases: 1, disabled: reduced, onUpdate });
 
   return (
     <section className={`gallery${reduced ? " is-reduced" : ""}`} id="gallery" ref={sectionRef} aria-label="A look at the spices we work with">
-      <div className="gallery-stage">
-        <div className="gallery-particles" aria-hidden="true"><SpiceParticles count={reduced ? 0 : 22} seed={4242} speed={0.6}/></div>
+      <div className="gallery-pin-wrap" ref={pinRef}>
+        <div className="gallery-stage">
+          <div className="gallery-particles" aria-hidden="true"><SpiceParticles count={reduced ? 0 : 18} seed={4242} speed={0.55}/></div>
 
-        <div className="gallery-intro">
-          <span className="eyebrow">The shelf</span>
-          <h2><SplitText text="From a handful of ingredients to the pack you open." as="span" stagger={0.05}/></h2>
-          <p>Illustrative photography of spices. Product images come from the live catalogue.</p>
-        </div>
-
-        <div className="gallery-rail" ref={railRef}>
-          {CARDS.map((card, index) => (
-            <figure className="gallery-card" key={card.src} style={{ "--card-index": index } as CSSProperties}>
-              <div className="gallery-card-media">
-                <Image src={card.src} alt={card.alt} width={720} height={900} sizes="(max-width: 760px) 74vw, 30vw" className="gallery-card-image" {...imageBlurProps("dark")} />
-              </div>
-              <figcaption>
-                <span className="gallery-card-index">{String(index + 1).padStart(2, "0")}</span>
-                <h3>{card.title}</h3>
-                <p>{card.body}</p>
-              </figcaption>
-            </figure>
-          ))}
-          <div className="gallery-card gallery-card-end">
-            <BrandLogo variant="seal" className="gallery-end-mark" alt=""/>
-            <span className="eyebrow">Next</span>
-            <h3>See what is actually in the catalogue.</h3>
-            <p>Every product on that shelf is a real row in SpiceChain, priced for your role.</p>
-            <Link className="button button-light" href="/shop">Browse the collection</Link>
+          <div className="gallery-intro">
+            <span className="eyebrow">The shelf</span>
+            <h2><SplitText text="From a handful of ingredients to the pack you open." as="span" stagger={0.05}/></h2>
+            <p>Illustrative photography of spices. Product images come from the live catalogue.</p>
           </div>
+
+          <div className="gallery-rail" ref={railRef}>
+            {CARDS.map((card, index) => (
+              <figure className="gallery-card" key={card.src} style={{ "--card-index": index } as CSSProperties}>
+                <div className="gallery-card-media">
+                  <Image src={card.src} alt={card.alt} width={720} height={900} sizes="(max-width: 760px) 74vw, 30vw" className="gallery-card-image" {...imageBlurProps("dark")} />
+                </div>
+                <figcaption>
+                  <span className="gallery-card-index">{String(index + 1).padStart(2, "0")}</span>
+                  <h3>{card.title}</h3>
+                  <p>{card.body}</p>
+                </figcaption>
+              </figure>
+            ))}
+            <div className="gallery-card gallery-card-end">
+              <BrandLogo variant="seal" className="gallery-end-mark" alt=""/>
+              <span className="eyebrow">Next</span>
+              <h3>See what is actually in the catalogue.</h3>
+              <p>Every product on that shelf is a real row in SpiceChain, priced for your role.</p>
+              <Link className="button button-light" href="/shop">Browse the collection</Link>
+            </div>
+          </div>
+
+          <div className="gallery-hint" aria-hidden="true">
+            <span className="gallery-hint-line"/>
+            <span>Keep scrolling</span>
+          </div>
+          <div className="gallery-progress" aria-hidden="true"><span /></div>
         </div>
 
-        <div className="gallery-hint" aria-hidden="true">
-          <span className="gallery-hint-line"/>
-          <span>Keep scrolling</span>
-        </div>
-        <div className="gallery-progress" aria-hidden="true"><span /></div>
+        <div className="gallery-track" aria-hidden="true" />
       </div>
-
-      <div className="gallery-track" aria-hidden="true" />
 
       {/* The closing panel fills the run-out below the pinned stage, so the
           section never ends on an empty band of colour. */}

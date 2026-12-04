@@ -7,7 +7,7 @@
 
 ## 1. System Overview
 
-Yashoda SpiceChain is an enterprise supply chain, quality traceability, and demand forecasting platform customized for spice manufacturing. The backend is designed as a **Modular Monolith** using **Python 3.11 / FastAPI**, backed by **PostgreSQL 16** and **SQLAlchemy 2.0 ORM** with **Alembic Migrations (0001–0009)**.
+Yashoda SpiceChain is an **AI-powered spice supply-chain management**, quality traceability, and demand forecasting platform customized for spice operations and B2B/B2C distribution. The backend is designed as a **Modular Monolith** using **Python 3.11 / FastAPI**, backed by **PostgreSQL 16** (also verified locally on **PostgreSQL 18**) and **SQLAlchemy 2.0 ORM** with **Alembic Migrations (0001–0011)**.
 
 ### Core Business Invariants Enforced:
 - **B1 (6-Role RBAC):** Strict privilege separation across Owner, Factory, Warehouse, Distributor, Dealer, Consumer.
@@ -34,17 +34,17 @@ backend/                   FastAPI modular monolith application
     auth/                  Authentication, user provisioning, 6-role RBAC, JWT
     catalog/               Categories, products, pack sizes, role-based price resolver
     procurement/           Suppliers, spice raw materials, lots, lab receipts
-    production/            Production plans, batches, 5 stages, quality gates
+    production/            Production plans, batches, stages, quality gates, COA assistant & lot lineage
     inventory/             Warehouses, balances, append-only ledger, FEFO allocation
-    orders/                Orders, row locks, invoices, simulated payments, shipments
-    traceability/          Public QR batch tokens, scan logging, timeline events
+    orders/                Orders, row locks, delivery addresses, invoices, Razorpay/POD payments, shipments
+    traceability/          Public QR batch tokens, scan log, timeline events & Recall Intelligence
     analytics/             Sales aggregation, slow-movers queries, CSV export
-    ai/                    RAG knowledge assistant, tool execution, order drafts
+    ai/                    RAG knowledge assistant, tool execution, order drafts, WAPE & explainable reorder
     api/v1/                API routers and health/telemetry probes
     core/                  Config, database session, errors, logging middleware
-  alembic/versions/        Database migrations (0001 through 0009)
+  alembic/versions/        Database migrations (0001 through 0011)
   scripts/                 Seed scripts, migration checks, backup & restore utilities
-  tests/                   Comprehensive test suite (444 automated tests)
+  tests/                   Comprehensive automated test suite (500+ backend tests; see TESTING_REPORT.md)
 docs/
   deployment/              Deployment guide & staging runbook (DEPLOYMENT_GUIDE.md)
   security/                OWASP API Security Top 10 audit report (OWASP_SECURITY_AUDIT.md)
@@ -80,10 +80,10 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 pip install -r requirements-dev.txt
 
-# Run migrations to HEAD (Migration 0009)
+# Run migrations to HEAD (Migration 0011)
 alembic upgrade head
 
-# Verify 35 tables and constraints
+# Verify 39 tables and constraints
 python scripts/check_migrations.py
 
 # Seed master catalog, roles, and pricing tiers

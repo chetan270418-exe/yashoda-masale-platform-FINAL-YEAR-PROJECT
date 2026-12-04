@@ -1,48 +1,43 @@
 # Frontend and integration testing report
 
-**Run date:** 2026-12-02<br>
-**Scope:** Frontend milestone work, T-044 inventory read API additions, and the motion system
+**Run date:** 2026-12-04<br>
+**Scope:** Full-stack platform verification including Phases 1–5 upgrades (motion polish & loading skeletons, delivery checkout + Razorpay simulator, explainable AI forecasting, COA analysis assistant, recall lineage intelligence, and traceability/order timeline UI; international/multi-currency scope intentionally skipped)
 
 ## Backend checks
 
 | Check | Result |
 | --- | --- |
-| `python -m pytest -q` from `backend/` | **475 passed, 6 skipped** in 124 s |
+| `python -m pytest -q` from `backend/` (SQLite suite) | **508 passed, 6 skipped** (PostgreSQL-only concurrency/`pg_dump` tests skipped when `TEST_DATABASE_URL` is unset) |
 | `python -m ruff check .` from `backend/` | **All checks passed** |
-| `python -m alembic current` from `backend/` | `0009_order_hardening_invoices (head)` |
+| `python -m black --check .` from `backend/` | **Clean** (`147` files) |
+| `python -m scripts.check_migrations` from `backend/` | **Passed** (`39` tables matched, revision `0011_coa_and_recall_lineage`) |
+| `python -m alembic current` against local PostgreSQL 18 (`yashoda_masale`) | `0011_coa_and_recall_lineage (head)` |
 
-> Correction: an earlier revision of this report said no Python interpreter, `pytest` or `ruff`
-> was available in the environment. That was wrong — Python 3.11 with the full backend
-> toolchain is installed. The backend suite has now been run end to end against PostgreSQL 18
-> and passes.
+> Historical note: an earlier revision in this file claimed Python/`pytest`/`ruff` were unavailable; Python 3.11 and the full backend toolchain are installed and verified below and in [testing/TEST_EXECUTION_REPORT.md](testing/TEST_EXECUTION_REPORT.md).
 
 ## Frontend checks
 
 | Check | Result |
 | --- | --- |
-| `npm run typecheck` from `frontend/` | Passed against the final frontend, including T-044 and the motion system |
-| `npm test` from `frontend/` | 23 tests passed: cart quantity precision, decimal money helpers, receipt payload construction and the motion timing module |
-| `npm run build` from `frontend/` | Passed against the final frontend, including T-044 and the motion system |
+| `npm run typecheck` from `frontend/` | **Passed** |
+| `tsc --noEmit --noUnusedLocals --noUnusedParameters` from `frontend/` | **Passed** |
+| `npm test` from `frontend/` (`node --test`) | **58 passed, 0 failed** |
+| `npm run build` from `frontend/` | **Passed** (Next.js 16.4.6 production build) |
 
-The frontend test command uses Node's built-in test runner and introduces no test framework dependency.
+The frontend test command uses Node's built-in test runner and introduces no external test framework dependency.
 
-## Backend checks
+## Live browser end-to-end verification (2026-12-04)
 
-`backend/tests/test_inventory_read_api.py` covers authenticated role access, consumer denial, active warehouse filtering, balance and movement response fields, and decimal string serialization. This session could not execute the required backend checks:
+Verified against live FastAPI (`127.0.0.1:8000` backed by PostgreSQL 18 at `0011_coa_and_recall_lineage`) and Next.js production server (`http://localhost:3000`) with **0 browser console errors** and **0 application API errors** across all tested journeys:
 
-- `pytest` and `ruff` are not installed as commands, and `backend/.venv` is absent.
-- Windows `python.exe` and `py.exe` resolve to App Execution Alias stubs that the system could not start.
-- WSL is not installed.
-
-Run `pytest` and `ruff check .` from `backend/` in a Python-enabled environment before marking T-044 complete. The route tests are authored; they are not reported as passing.
-
-The Next.js production server also started successfully. A local HTTP request to it was blocked by the environment's socket-access restriction, so no HTTP smoke response was observed.
-
-The repository's historical backend report is in [testing/TEST_EXECUTION_REPORT.md](testing/TEST_EXECUTION_REPORT.md). Its dated baseline is not a result for the new T-044 test file.
-
-## Visual and runtime checks
-
-No browser screenshot or responsive visual review was captured. The prior Windows Computer Use attempt was stopped because it could not confidently identify the active browser URL. A production build verifies compilation and route generation, not the logged-in API flows or rendered layout.
+| Area | Check | Outcome |
+| --- | --- | --- |
+| Motion & `/shop` layout | Phase 1 `#gallery` `--rail-shift` scroll pin (`1440x900` and `1280x800`), `/shop` warm parchment hero 3-photo mosaic + adaptive `SpiceParticles`, zero horizontal overflow across desktop/tablet/`390px` mobile | **Passed** |
+| Checkout & Payments (Consumer) | `/shop` add-to-bag -> `/cart` sign-in (`consumer@yashoda-demo.com`) -> Pay on Delivery order + reload address pre-fill (`Aarav Deshmukh`, `Sangli`, `415001`) -> Razorpay Test Simulator (`Card`) `paid` confirmation | **Passed** |
+| Orders & Invoices Portal | Consumer `/portal/orders` expanded `Track shipment` 5-stage progress timeline; `/portal/invoices` showed `Razorpay · Card` (`pay_sim_*`, `paid`) and `Pay on Delivery` (`unpaid`) | **Passed** |
+| Explainable AI Forecasting & Reorder (Owner) | `/portal/forecasts` rendered Actual vs Predicted SVG chart (`Garam Masala`, 24-month series, `2026-05` test split) and `MAE` / `WAPE` / `RMSE` / `MAPE` / `MASE` cards; `/portal/reorder` rendered 509 rows with `30d Demand`, `Shortfall`, `Earliest Expiry`, and expanded `Why?` explanation | **Passed** |
+| COA Quality Assistant (Owner) | `/portal/factory` uploaded `sample-coa.pdf` (`POST /api/v1/production/coa/analyze` -> `201`), extracted `Turmeric Powder` / `TUR-2026-014` / `Moisture 7.4 %`, displayed `Review Required` badge and mandatory QC safety notice with no auto-release | **Passed** |
+| Recall Lineage & Public Trace | `/portal/recalls` ran bi-directional traces for batch `YS2608-00001` and raw lot `LOT-SUP-012` (sections 1–4 rendered cleanly, no holds applied); `/trace` and `/trace/INVALID-TOKEN-999` rendered clean lookup + `"No public record found"` state | **Passed** |
 
 ## Motion system checks (2026-12-02)
 
@@ -79,7 +74,4 @@ bitmap and the animation loop had already stopped.
 | Horizontal gallery | The intro, the rail and the card captions render, and the rail shifts sideways as the page scrolls. The first layout left a dead dark band above the trace promo, so the stage was changed to space the intro and the rail apart and the section now fades into the next one. |
 | Responsive | The same pages were checked at a 497 px wide viewport: the sequence shortens, the chapter list is hidden, the gallery cards become 74 vw and the story section stacks. |
 
-**Not verified:** no automated visual regression test, no Lighthouse run, no real-device
-measurement, and no reduced-motion pass on a physical device (the CSS block was written but not
-exercised in this browser). The backend-backed states — signed-in portal, catalogue with
-products, live trace record — were not reachable without the backend running.
+**Not verified (during the 2026-12-02 motion-only pass):** no automated visual regression test, no Lighthouse run, no real-device measurement, and no reduced-motion pass on a physical device. Backend-backed portal, checkout, COA, recall lineage, and trace flows were subsequently verified on 2026-12-04 in the live end-to-end section above; automated Lighthouse CI, real-device hardware benchmarks, and physical OS reduced-motion toggling remain unmeasured.

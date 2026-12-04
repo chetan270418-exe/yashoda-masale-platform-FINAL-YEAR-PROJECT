@@ -32,7 +32,9 @@ from app.inventory.models import (
     StockMovement,
     Warehouse,
 )
+from app.procurement.models import MaterialLot, RawMaterial, Supplier
 from app.production.models import (
+    BatchMaterialLot,
     ProductionPlan,
     ProductionStage,
     QualityCheck,
@@ -202,6 +204,7 @@ def create_batch_from_plan(
     expiry_date: date,
     actor_id: uuid.UUID,
     actual_qty: Decimal | None = None,
+    material_lots: list[dict[str, object]] | None = None,
 ) -> ProductionBatch:
     """Create a batch in status ``draft`` from a production plan.
 
@@ -289,6 +292,17 @@ def create_batch_from_plan(
             f"Batch {batch_code} created from plan {plan.plan_no}.",
             actor_id=actor_id,
         )
+        if material_lots:
+            for item in material_lots:
+                link_material_lot_to_batch(
+                    db,
+                    batch_id=batch.id,
+                    material_lot_id=uuid.UUID(str(item["material_lot_id"])),
+                    quantity_used=_as_decimal(item["quantity_used"], "quantity_used"),  # type: ignore[arg-type]
+                    actor_id=actor_id,
+                    notes=str(item["notes"]) if item.get("notes") is not None else None,
+                    commit=False,
+                )
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -359,6 +373,7 @@ def advance_batch(
     to_status: str,
     actor_id: uuid.UUID,
     notes: str | None = None,
+    commit: bool = True,
 ) -> ProductionBatch:
     """Move a batch to another lifecycle status.
 
@@ -412,8 +427,11 @@ def advance_batch(
             f"Batch status changed from '{current}' to '{target}'.",
             actor_id=actor_id,
         )
-    db.commit()
-    db.refresh(batch)
+    if commit:
+        db.commit()
+        db.refresh(batch)
+    else:
+        db.flush()
     return batch
 
 
@@ -608,6 +626,7 @@ def record_quality_check(
     measured_value: Decimal,
     actor_id: uuid.UUID,
     notes: str | None = None,
+    commit: bool = True,
 ) -> QualityCheck:
     """Record the measured value of one quality parameter on a batch.
 
@@ -671,8 +690,11 @@ def record_quality_check(
         f"Quality check recorded for parameter {parameter.code}.",
         actor_id=actor_id,
     )
-    db.commit()
-    db.refresh(check)
+    if commit:
+        db.commit()
+        db.refresh(check)
+    else:
+        db.flush()
     return check
 
 
@@ -956,3 +978,111 @@ def release_batch_to_stock(
 
     db.refresh(balance)
     return balance
+
+
+def link_material_lot_to_batch(
+    db: Session,
+    *,
+    batch_id: uuid.UUID,
+    material_lot_id: uuid.UUID,
+    quantity_used: Decimal,
+    actor_id: uuid.UUID,
+    notes: str | None = None,
+    commit: bool = True,
+) -> BatchMaterialLot:
+    """Link a raw material lot to a production batch for bi-directional traceability."""
+    batch = get_batch(db, batch_id)
+    lot = db.get(MaterialLot, material_lot_id)
+    if lot is None:
+        raise AppError(
+            "MATERIAL_LOT_NOT_FOUND",
+            f"Material lot '{material_lot_id}' was not found.",
+            404,
+        )
+    qty = _as_decimal(quantity_used, "quantity_used")
+    if qty <= Decimal("0"):
+        raise AppError(
+            "INVALID_LOT_QUANTITY",
+            "Quantity used from a raw material lot must be greater than zero.",
+            400,
+        )
+    if qty > Decimal(str(lot.quantity)):
+        raise AppError(
+            "LOT_QUANTITY_EXCEEDED",
+            f"Quantity used ({qty}) exceeds received lot quantity ({lot.quantity}).",
+            400,
+        )
+
+    existing = db.scalar(
+        select(BatchMaterialLot).where(
+            BatchMaterialLot.batch_id == batch.id,
+            BatchMaterialLot.material_lot_id == lot.id,
+        )
+    )
+    if existing is not None:
+        raise AppError(
+            "DUPLICATE_BATCH_MATERIAL_LOT",
+            f"Material lot '{lot.lot_code}' is already linked to batch '{batch.batch_code}'.",
+            409,
+        )
+
+    link = BatchMaterialLot(
+        id=uuid.uuid4(),
+        batch_id=batch.id,
+        material_lot_id=lot.id,
+        quantity_used=qty,
+        notes=notes,
+        created_by=actor_id,
+    )
+    db.add(link)
+    db.flush()
+    log_action(
+        db,
+        actor_id=actor_id,
+        action="LINK_BATCH_MATERIAL_LOT",
+        entity="batch_material_lots",
+        entity_id=link.id,
+        before=None,
+        after={
+            "batch_id": str(batch.id),
+            "batch_code": batch.batch_code,
+            "material_lot_id": str(lot.id),
+            "lot_code": lot.lot_code,
+            "quantity_used": str(qty),
+        },
+    )
+    if commit:
+        db.commit()
+        db.refresh(link)
+    return link
+
+
+def list_batch_material_lots(db: Session, batch_id: uuid.UUID) -> list[dict[str, object]]:
+    """Return all raw material lots consumed in a production batch."""
+    get_batch(db, batch_id)
+    stmt = (
+        select(BatchMaterialLot, MaterialLot, RawMaterial, Supplier)
+        .join(MaterialLot, MaterialLot.id == BatchMaterialLot.material_lot_id)
+        .join(RawMaterial, RawMaterial.id == MaterialLot.raw_material_id)
+        .join(Supplier, Supplier.id == MaterialLot.supplier_id)
+        .where(BatchMaterialLot.batch_id == batch_id)
+        .order_by(BatchMaterialLot.created_at.asc())
+    )
+    rows = db.execute(stmt).all()
+    return [
+        {
+            "id": link.id,
+            "batch_id": link.batch_id,
+            "material_lot_id": link.material_lot_id,
+            "lot_code": lot.lot_code,
+            "raw_material_id": raw_mat.id,
+            "raw_material_name": raw_mat.name,
+            "unit": raw_mat.unit,
+            "supplier_id": supplier.id,
+            "supplier_name": supplier.name,
+            "quantity_used": link.quantity_used,
+            "notes": link.notes,
+            "created_at": link.created_at,
+        }
+        for link, lot, raw_mat, supplier in rows
+    ]
