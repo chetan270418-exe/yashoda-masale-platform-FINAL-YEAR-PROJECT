@@ -2,6 +2,7 @@
 
 import os
 import uuid
+from collections.abc import Mapping
 
 import pytest
 from fastapi.testclient import TestClient
@@ -33,17 +34,41 @@ ROLE_NAMES = [
 ]
 
 
-def _build_test_engine():
-    """Use PostgreSQL if configured (e.g. CI or local Docker), else in-memory SQLite."""
-    pg_url = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL", "")
+def _is_truthy_env(value: str | None) -> bool:
+    return (value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _build_test_engine(environ: Mapping[str, str] | None = None):
+    """Use PostgreSQL if configured; fail loudly when CI or TEST_DATABASE_URL requires it."""
+    env = os.environ if environ is None else environ
+    test_db_url = env.get("TEST_DATABASE_URL", "").strip()
+    db_url = env.get("DATABASE_URL", "").strip()
+    pg_url = test_db_url or db_url
+    require_pg = (
+        bool(test_db_url)
+        or _is_truthy_env(env.get("CI"))
+        or _is_truthy_env(env.get("GITHUB_ACTIONS"))
+    )
+
     if "postgresql" in pg_url:
+        pg_engine = None
         try:
             pg_engine = create_engine(pg_url, poolclass=NullPool)
             with pg_engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
             return pg_engine
-        except Exception:
-            pass
+        except Exception as exc:
+            if pg_engine is not None:
+                pg_engine.dispose()
+            if require_pg:
+                raise RuntimeError(
+                    "PostgreSQL test database is unreachable while CI or "
+                    "TEST_DATABASE_URL is set; refusing SQLite fallback."
+                ) from exc
+    elif require_pg:
+        raise RuntimeError(
+            "CI or TEST_DATABASE_URL is set without a PostgreSQL URL; " "refusing SQLite fallback."
+        )
 
     sqlite_engine = create_engine(
         "sqlite://",
