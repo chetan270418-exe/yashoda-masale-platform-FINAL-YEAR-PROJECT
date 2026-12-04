@@ -10,12 +10,18 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool, StaticPool
 
 from app.ai.router import ai_agent_rate_limiter, ai_chat_rate_limiter
-from app.auth.dependencies import login_rate_limiter, password_reset_rate_limiter
+from app.auth.dependencies import (
+    login_ip_rate_limiter,
+    login_rate_limiter,
+    password_reset_rate_limiter,
+)
 from app.auth.models import Role, User
 from app.auth.security import hash_password
 from app.catalog.models import PriceList
 from app.core.db import Base, get_db
 from app.main import app
+from app.production.router import coa_rate_limiter
+from app.traceability.recall_router import recall_ai_rate_limiter
 
 ROLE_NAMES = [
     "owner",
@@ -62,9 +68,12 @@ _TestSession = sessionmaker(bind=_engine, expire_on_commit=False)
 def _setup_db():
     """Create all tables before each test and drop them afterwards."""
     login_rate_limiter.reset()
+    login_ip_rate_limiter.reset()
     password_reset_rate_limiter.reset()
     ai_chat_rate_limiter.reset()
     ai_agent_rate_limiter.reset()
+    coa_rate_limiter.reset()
+    recall_ai_rate_limiter.reset()
     Base.metadata.create_all(bind=_engine)
 
     # Seed canonical 6 roles and 3 price lists

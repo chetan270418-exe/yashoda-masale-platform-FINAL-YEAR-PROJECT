@@ -458,3 +458,141 @@ def test_variant_update_image_search_and_price_history(client, db):
     assert len(hist) == 2
     assert hist[0]["price"] == "91.00"
     assert hist[1]["price"] == "85.00"
+
+
+# ── Owner Product Editing & Variant Creation ─────────────────────────────────
+
+
+def test_owner_can_edit_product_and_non_owner_is_forbidden(client, db):
+    """Owner can edit product name, category, description (including clear), and active state."""
+    import uuid
+
+    prod, _, _ = _setup_spice_catalog(db)
+    new_cat = Category(name="Signature Roasted")
+    db.add(new_cat)
+    db.commit()
+
+    owner = _make_user(db, email="edit_owner@test.com", role_name="owner")
+    dealer = _make_user(db, email="edit_dealer@test.com", role_name="dealer")
+    owner_h = {
+        "Authorization": f"Bearer {create_access_token({'sub': str(owner.id), 'role': 'owner'})}"
+    }
+    dealer_h = {
+        "Authorization": f"Bearer {create_access_token({'sub': str(dealer.id), 'role': 'dealer'})}"
+    }
+
+    # Non-owner cannot edit product or create variants
+    assert (
+        client.patch(
+            f"/api/v1/products/{prod.id}",
+            headers=dealer_h,
+            json={"name": "Unauthorized Edit"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            f"/api/v1/products/{prod.id}/variants",
+            headers=dealer_h,
+            json={"sku": "GM-1KG", "pack_size_g": 1000},
+        ).status_code
+        == 403
+    )
+
+    # Nonexistent category returns 404 instead of DB FK 500
+    bad_cat = client.patch(
+        f"/api/v1/products/{prod.id}",
+        headers=owner_h,
+        json={"category_id": str(uuid.uuid4())},
+    )
+    assert bad_cat.status_code == 404
+    assert bad_cat.json()["code"] == "CATEGORY_NOT_FOUND"
+
+    # Empty or null-only non-description update returns 400 NO_CHANGES_PROVIDED
+    noop = client.patch(
+        f"/api/v1/products/{prod.id}",
+        headers=owner_h,
+        json={"name": None},
+    )
+    assert noop.status_code == 400
+    assert noop.json()["code"] == "NO_CHANGES_PROVIDED"
+
+    # Owner edits name, category, description, and active flag
+    patch_resp = client.patch(
+        f"/api/v1/products/{prod.id}",
+        headers=owner_h,
+        json={
+            "name": "Royal Garam Masala",
+            "category_id": str(new_cat.id),
+            "description": "Small-batch roasted whole spices",
+            "is_active": False,
+        },
+    )
+    assert patch_resp.status_code == 200
+    updated = patch_resp.json()
+    assert updated["name"] == "Royal Garam Masala"
+    assert updated["category_id"] == str(new_cat.id)
+    assert updated["category_name"] == "Signature Roasted"
+    assert updated["description"] == "Small-batch roasted whole spices"
+    assert updated["is_active"] is False
+
+    # Audit log captured before/after including description
+    audit = (
+        db.query(AuditLog)
+        .filter_by(action="UPDATE_PRODUCT", entity_id=prod.id)
+        .order_by(AuditLog.created_at.desc())
+        .first()
+    )
+    assert audit is not None
+    assert audit.before["name"] == "Garam Masala"
+    assert audit.after["name"] == "Royal Garam Masala"
+    assert audit.after["description"] == "Small-batch roasted whole spices"
+    assert audit.after["is_active"] is False
+
+    # Public catalog hides deactivated product; owner include_inactive=true sees it
+    assert not any(p["id"] == str(prod.id) for p in client.get("/api/v1/products").json())
+    owner_all = client.get("/api/v1/products?include_inactive=true", headers=owner_h).json()
+    assert any(p["id"] == str(prod.id) and p["is_active"] is False for p in owner_all)
+
+    # Explicit null description clears description and reactivation restores visibility
+    clear_desc = client.patch(
+        f"/api/v1/products/{prod.id}",
+        headers=owner_h,
+        json={"description": None, "is_active": True},
+    )
+    assert clear_desc.status_code == 200
+    assert clear_desc.json()["description"] is None
+    assert clear_desc.json()["is_active"] is True
+
+    # Owner can add a new variant to the product and set all three tier prices
+    add_var = client.post(
+        f"/api/v1/products/{prod.id}/variants",
+        headers=owner_h,
+        json={
+            "sku": "GM-1KG",
+            "pack_size_g": 1000,
+            "image_url": "/images/products/product-03.jpg",
+        },
+    )
+    assert add_var.status_code == 201
+    new_var = add_var.json()
+    assert new_var["sku"] == "GM-1KG"
+
+    for tier, amount in (("MRP", "740.00"), ("DEALER", "590.00"), ("DISTRIBUTOR", "530.00")):
+        put_price = client.put(
+            f"/api/v1/products/variants/{new_var['id']}/prices/{tier}",
+            headers=owner_h,
+            json={"price": amount},
+        )
+        assert put_price.status_code == 200
+
+    hist = client.get(
+        f"/api/v1/products/variants/{new_var['id']}/prices/history",
+        headers=owner_h,
+    )
+    assert hist.status_code == 200
+    assert {item["price_list_name"]: item["price"] for item in hist.json()} == {
+        "MRP": "740.00",
+        "DEALER": "590.00",
+        "DISTRIBUTOR": "530.00",
+    }

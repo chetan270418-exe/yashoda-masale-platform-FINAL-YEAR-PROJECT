@@ -2,11 +2,11 @@
 
 **Document ID:** `YSC-EDD-1.0`  
 **Task:** `T-011` (M1 — Design)  
-**Source of Truth:** SQLAlchemy 2.0 ORM (`backend/app/*/models.py`) and Alembic Migrations `0001`–`0009` (`backend/alembic/versions/`), verified by `backend/scripts/check_migrations.py` (`35` tables total: `34` application tables + `alembic_version`).
+**Source of Truth:** SQLAlchemy 2.0 ORM (`backend/app/*/models.py`) and Alembic Migrations `0001`–`0011` (`backend/alembic/versions/`), verified by `backend/scripts/check_migrations.py` (`39` tables total: `38` application tables + `alembic_version`).
 
 ---
 
-## 1. Master Table List (35 Tables)
+## 1. Master Table List (39 Tables)
 
 | # | Table Name | Domain Module | Migration | Purpose |
 |---:|---|---|---|---|
@@ -29,22 +29,26 @@
 | 17 | `quality_parameters` | `production` | `0007` | Measurable quality metrics; `min_value`/`max_value` nullable (`is_placeholder=true` until sponsor confirms bounds) |
 | 18 | `quality_checks` | `production` | `0007` | Measured batch parameter values; `passed` nullable when bounds are unset |
 | 19 | `quality_decisions` | `production` | `0007` | Formal batch quality disposition (`released`, `on_hold`, `rejected`) |
-| 20 | `warehouses` | `inventory` | `0003` | Physical/logical storage hubs (`is_primary`, `is_active`) |
-| 21 | `inventory_balances` | `inventory` | `0003` | Current `(warehouse_id, batch_id)` stock (`on_hand`, `reserved`, `available = on_hand - reserved`) |
-| 22 | `stock_reservations` | `inventory` | `0003` | Batch-level allocations linked to `order_items` (`active`, `released`, `consumed`) |
-| 23 | `stock_movements` | `inventory` | `0003` | Append-only stock ledger (`receipt`, `reserve`, `release`, `dispatch`, `adjustment_in`, `adjustment_out`) |
-| 24 | `orders` | `orders` | `0003`, `0005`, `0009` | Customer/partner orders with status state machine and per-customer composite idempotency |
-| 25 | `order_items` | `orders` | `0003`, `0005` | Order lines with immutable `unit_price_snapshot` (`B8`) and `price_list_code` |
-| 26 | `invoices` | `orders` | `0009` | One-to-one order invoices with simulated payment status (`unpaid`, `paid`, `refunded`, `void`) |
-| 27 | `shipments` | `orders` | `0009` | Logistics consignments tied to an order |
-| 28 | `shipment_events` | `orders` | `0009` | Ordered tracking timeline events for a shipment |
-| 29 | `batch_events` | `traceability` | `0008` | Public-safe recorded milestones for a `production_batches` record |
-| 30 | `verification_scans` | `traceability` | `0008` | Audit log of QR lookups storing SHA-256 `token_hash` and HMAC-SHA-256 `ip_hash` |
-| 31 | `ai_tool_runs` | `ai` | `0004` | Audit log of every AI agent tool call (`success`, `error`, `denied`) |
-| 32 | `sales_forecasts` | `ai` | `0004` | Monthly predicted demand quantities per variant and model |
-| 33 | `forecast_evaluations` | `ai` | `0004`, `0006` | Chronological backtest error metrics (`mae`, `rmse`, `mape`, `mase`) |
-| 34 | `order_drafts` | `ai` | `0004` | Human-in-the-loop AI reorder drafts (`draft`, `approved`, `rejected`) |
-| 35 | `alembic_version` | *(system)* | `0001`–`0009` | Alembic migration head tracker (`version_num VARCHAR(32)`) |
+| 20 | `batch_material_lots` | `production` | `0011` | Many-to-many lineage linking raw `material_lots` consumed to `production_batches` |
+| 21 | `coa_analyses` | `production` | `0011` | Magic-byte verified supplier COA extraction and quality parameter comparison awaiting human QC |
+| 22 | `warehouses` | `inventory` | `0003` | Physical/logical storage hubs (`is_primary`, `is_active`) |
+| 23 | `inventory_balances` | `inventory` | `0003` | Current `(warehouse_id, batch_id)` stock (`on_hand`, `reserved`, `available = on_hand - reserved`) |
+| 24 | `stock_reservations` | `inventory` | `0003` | Batch-level allocations linked to `order_items` (`active`, `released`, `consumed`) |
+| 25 | `stock_movements` | `inventory` | `0003` | Append-only stock ledger (`receipt`, `reserve`, `release`, `dispatch`, `adjustment_in`, `adjustment_out`) |
+| 26 | `orders` | `orders` | `0003`, `0005`, `0009`, `0010` | Customer/partner orders with status state machine, delivery address, payment mode, and composite idempotency |
+| 27 | `order_items` | `orders` | `0003`, `0005` | Order lines with immutable `unit_price_snapshot` (`B8`) and `price_list_code` |
+| 28 | `invoices` | `orders` | `0009`, `0010` | One-to-one order invoices with Razorpay/Pay-on-Delivery references and payment status |
+| 29 | `shipments` | `orders` | `0009` | Logistics consignments tied to an order |
+| 30 | `shipment_events` | `orders` | `0009` | Ordered tracking timeline events for a shipment |
+| 31 | `user_addresses` | `orders` | `0010` | Saved checkout delivery addresses remembered per customer account |
+| 32 | `batch_events` | `traceability` | `0008` | Public-safe recorded milestones for a `production_batches` record |
+| 33 | `verification_scans` | `traceability` | `0008` | Audit log of QR lookups storing SHA-256 `token_hash` and HMAC-SHA-256 `ip_hash` |
+| 34 | `recall_investigations` | `traceability` | `0011` | Human-approved recall impact reports, lineage snapshots, and partner notification drafts |
+| 35 | `ai_tool_runs` | `ai` | `0004` | Audit log of every AI agent tool call (`success`, `error`, `denied`) |
+| 36 | `sales_forecasts` | `ai` | `0004` | Monthly predicted demand quantities per variant and model |
+| 37 | `forecast_evaluations` | `ai` | `0004`, `0006`, `0011` | Chronological backtest error metrics (`mae`, `rmse`, `mape`, `mase`, `wape`) |
+| 38 | `order_drafts` | `ai` | `0004` | Human-in-the-loop AI reorder drafts (`draft`, `approved`, `rejected`) |
+| 39 | `alembic_version` | *(system)* | `0001`–`0011` | Alembic migration head tracker (`version_num VARCHAR(32)`) |
 
 > **Schema Conventions:**
 > - **Primary Keys:** UUIDv4 strings stored as `VARCHAR(36)` for cross-dialect PostgreSQL/SQLite portability.
@@ -209,7 +213,7 @@ erDiagram
 
 ---
 
-## 3. Complete Data Dictionary (All 35 Tables)
+## 3. Complete Data Dictionary (All 39 Tables)
 
 ### 3.1 Auth & Audit (`roles`, `users`, `audit_logs`)
 
@@ -431,6 +435,39 @@ erDiagram
 | `decided_by` | `VARCHAR(36)` | NO | — | `FK -> users.id (RESTRICT)`, `INDEX` | Approver user |
 | `decided_at` | `TIMESTAMPTZ` | NO | `now()` | `INDEX (batch_id, decided_at)` | Decision timestamp |
 
+#### `batch_material_lots`
+| Column | Type | Null | Default | Constraints / Indexes | Description |
+|---|---|---|---|---|---|
+| `id` | `VARCHAR(36)` | NO | UUIDv4 | `PK` | Primary key UUID |
+| `batch_id` | `VARCHAR(36)` | NO | — | `FK -> production_batches.id (CASCADE)`, `UNIQUE (batch_id, material_lot_id)`, `INDEX` | Target production batch |
+| `material_lot_id` | `VARCHAR(36)` | NO | — | `FK -> material_lots.id (RESTRICT)`, `UNIQUE (batch_id, material_lot_id)`, `INDEX` | Consumed raw material lot |
+| `quantity_used` | `NUMERIC(14, 3)` | NO | — | `CHECK (quantity_used > 0)` | Quantity drawn from the raw lot |
+| `notes` | `TEXT` | YES | `NULL` | — | Lineage remarks |
+| `created_by` | `VARCHAR(36)` | YES | `NULL` | `FK -> users.id (SET NULL)` | Recording staff user |
+| `created_at` | `TIMESTAMPTZ` | NO | `now()` | — | Creation timestamp |
+
+#### `coa_analyses`
+| Column | Type | Null | Default | Constraints / Indexes | Description |
+|---|---|---|---|---|---|
+| `id` | `VARCHAR(36)` | NO | UUIDv4 | `PK` | Primary key UUID |
+| `batch_id` | `VARCHAR(36)` | YES | `NULL` | `FK -> production_batches.id (SET NULL)`, `INDEX` | Optional linked batch |
+| `supplier_id` | `VARCHAR(36)` | YES | `NULL` | `FK -> suppliers.id (SET NULL)`, `INDEX` | Optional linked supplier |
+| `original_filename` | `VARCHAR(255)` | NO | — | — | Sanitized original upload name |
+| `stored_filename` | `VARCHAR(255)` | NO | — | — | UUID-renamed file stored outside static web root |
+| `content_type` | `VARCHAR(80)` | NO | — | — | Magic-byte verified MIME type (`application/pdf`, `image/png`, `image/jpeg`) |
+| `file_size_bytes` | `INTEGER` | NO | — | `CHECK (file_size_bytes > 0 AND file_size_bytes <= 5242880)` | Uploaded file size in bytes (max 5 MB) |
+| `file_sha256` | `VARCHAR(64)` | NO | — | — | SHA-256 digest of uploaded COA bytes |
+| `extracted_data` | `JSONB` | NO | `{}` | — | Structured JSON extraction (treated as untrusted input) |
+| `threshold_comparison` | `JSONB` | NO | `[]` | — | Comparison rows against `quality_parameters` (`is_placeholder` respected) |
+| `ai_summary` | `TEXT` | NO | — | — | Human-review summary note |
+| `overall_status` | `VARCHAR(30)` | NO | `'review_required'` | `CHECK (overall_status IN ('review_required','approved','rejected'))` | QC review state |
+| `safety_warning` | `TEXT` | NO | — | — | Mandatory non-safety-claim notice (`rules.md` §12) |
+| `uploaded_by` | `VARCHAR(36)` | NO | — | `FK -> users.id (RESTRICT)`, `INDEX` | Uploading staff user |
+| `reviewed_by` | `VARCHAR(36)` | YES | `NULL` | `FK -> users.id (SET NULL)` | Human QC approver/reviewer |
+| `review_remarks` | `TEXT` | YES | `NULL` | — | Reviewer comments |
+| `reviewed_at` | `TIMESTAMPTZ` | YES | `NULL` | — | Review timestamp |
+| `created_at` | `TIMESTAMPTZ` | NO | `now()` | — | Creation timestamp |
+
 ---
 
 ### 3.5 Inventory & FEFO (`warehouses`, `inventory_balances`, `stock_reservations`, `stock_movements`)
@@ -498,6 +535,14 @@ erDiagram
 | `idempotency_key` | `VARCHAR(128)` | YES | `NULL` | `UNIQUE (customer_id, idempotency_key)`, `INDEX` | Per-customer replay key (`0009`) |
 | `total_amount` | `NUMERIC(12, 2)` | NO | `0.00` | `CHECK (total_amount >= 0)` | Sum of line totals (`B12`) |
 | `currency` | `VARCHAR(3)` | NO | `'INR'` | — | ISO currency code |
+| `recipient_name` | `VARCHAR(120)` | YES | `NULL` | — | Delivery recipient name (`0010`) |
+| `shipping_phone` | `VARCHAR(20)` | YES | `NULL` | — | Delivery contact phone (`0010`) |
+| `shipping_address_line1` | `VARCHAR(200)` | YES | `NULL` | — | Delivery address line 1 (`0010`) |
+| `shipping_address_line2` | `VARCHAR(200)` | YES | `NULL` | — | Delivery address line 2 (`0010`) |
+| `shipping_city` | `VARCHAR(100)` | YES | `NULL` | — | Delivery city (`0010`) |
+| `shipping_state` | `VARCHAR(100)` | YES | `NULL` | — | Delivery state (`0010`) |
+| `shipping_postal_code` | `VARCHAR(12)` | YES | `NULL` | — | Delivery 6-digit PIN (`0010`) |
+| `payment_method_preference` | `VARCHAR(30)` | YES | `NULL` | `CHECK (payment_method_preference IS NULL OR payment_method_preference IN ('razorpay_online','pay_on_delivery'))` | Checkout payment preference (`0010`) |
 | `created_at` | `TIMESTAMPTZ` | NO | `now()` | — | Order placement timestamp |
 | `updated_at` | `TIMESTAMPTZ` | NO | `now()` | — | Last update timestamp |
 
@@ -523,9 +568,11 @@ erDiagram
 | `total_amount` | `NUMERIC(12, 2)` | NO | `0.00` | `CHECK (total_amount >= 0)` | Invoice total (`B12`) |
 | `currency` | `VARCHAR(3)` | NO | `'INR'` | — | ISO currency code |
 | `payment_status` | `VARCHAR(30)` | NO | `'unpaid'` | `CHECK (payment_status IN ('unpaid','paid','refunded','void'))`, `INDEX` | Simulated payment state |
-| `payment_method` | `VARCHAR(50)` | YES | `NULL` | — | Simulated method (`simulated_upi`, `simulated_netbanking`, `simulated_cash`) |
-| `payment_reference` | `VARCHAR(128)` | YES | `NULL` | — | Simulated transaction reference (zero card data stored) |
-| `paid_at` | `TIMESTAMPTZ` | YES | `NULL` | — | Simulated payment timestamp |
+| `payment_method` | `VARCHAR(50)` | YES | `NULL` | — | Payment method (`razorpay_card`, `razorpay_upi`, `razorpay_netbanking`, `pay_on_delivery`, simulated) |
+| `payment_reference` | `VARCHAR(128)` | YES | `NULL` | — | Payment gateway / simulated transaction reference (zero card data stored) |
+| `razorpay_order_id` | `VARCHAR(80)` | YES | `NULL` | `INDEX (ix_invoices_razorpay_order_id)` | Razorpay / simulator order reference (`0010`) |
+| `razorpay_payment_id` | `VARCHAR(80)` | YES | `NULL` | — | Verified Razorpay / simulator payment ID (`0010`) |
+| `paid_at` | `TIMESTAMPTZ` | YES | `NULL` | — | Payment timestamp |
 | `notes` | `VARCHAR(255)` | YES | `NULL` | — | Invoice remarks |
 | `created_at` | `TIMESTAMPTZ` | NO | `now()` | — | Creation timestamp |
 | `updated_at` | `TIMESTAMPTZ` | NO | `now()` | — | Update timestamp |
@@ -555,6 +602,22 @@ erDiagram
 | `description` | `VARCHAR(255)` | NO | — | — | Milestone description |
 | `event_at` | `TIMESTAMPTZ` | NO | `now()` | `INDEX` | Event timestamp |
 
+#### `user_addresses`
+| Column | Type | Null | Default | Constraints / Indexes | Description |
+|---|---|---|---|---|---|
+| `id` | `VARCHAR(36)` | NO | UUIDv4 | `PK` | Primary key UUID |
+| `user_id` | `VARCHAR(36)` | NO | — | `FK -> users.id (CASCADE)`, `INDEX` | Owning customer account |
+| `recipient_name` | `VARCHAR(120)` | NO | — | — | Saved recipient full name |
+| `phone` | `VARCHAR(20)` | NO | — | — | Saved 10-digit Indian mobile number |
+| `address_line1` | `VARCHAR(200)` | NO | — | — | Street / house / flat address line 1 |
+| `address_line2` | `VARCHAR(200)` | YES | `NULL` | — | Landmark / apartment / address line 2 |
+| `city` | `VARCHAR(100)` | NO | — | — | City |
+| `state` | `VARCHAR(100)` | NO | — | — | State |
+| `postal_code` | `VARCHAR(12)` | NO | — | — | 6-digit PIN code |
+| `is_default` | `BOOLEAN` | NO | `true` | — | Default remembered checkout address |
+| `created_at` | `TIMESTAMPTZ` | NO | `now()` | — | Creation timestamp |
+| `updated_at` | `TIMESTAMPTZ` | NO | `now()` | — | Update timestamp |
+
 ---
 
 ### 3.7 Public QR Traceability (`batch_events`, `verification_scans`)
@@ -580,6 +643,28 @@ erDiagram
 | `ip_hash` | `VARCHAR(64)` | NO | — | — | HMAC-SHA-256 hex digest of client IP (never raw IP) |
 | `result` | `VARCHAR(16)` | NO | — | `CHECK (result IN ('found','not_found'))` | Lookup outcome |
 | `created_at` | `TIMESTAMPTZ` | NO | `now()` | — | Record insertion timestamp |
+
+#### `recall_investigations`
+| Column | Type | Null | Default | Constraints / Indexes | Description |
+|---|---|---|---|---|---|
+| `id` | `VARCHAR(36)` | NO | UUIDv4 | `PK` | Primary key UUID |
+| `recall_code` | `VARCHAR(60)` | NO | — | `UNIQUE`, `INDEX` | Unique investigation identifier |
+| `title` | `VARCHAR(200)` | NO | — | — | Recall investigation title |
+| `trigger_type` | `VARCHAR(30)` | NO | — | `CHECK (trigger_type IN ('material_lot','production_batch','supplier'))` | Initiating source type |
+| `trigger_id` | `VARCHAR(36)` | NO | — | `INDEX` | Initiating entity UUID |
+| `reason` | `TEXT` | NO | — | — | Documented quality/contamination reason |
+| `severity` | `VARCHAR(20)` | NO | `'high'` | `CHECK (severity IN ('low','medium','high','critical'))` | Recall severity |
+| `status` | `VARCHAR(30)` | NO | `'draft'` | `CHECK (status IN ('draft','approved','notifications_sent','closed','cancelled'))` | Human-approval status (`rules.md` §8) |
+| `trace_graph` | `JSONB` | NO | `{}` | — | Full upstream/downstream supply-chain lineage snapshot |
+| `impact_summary` | `JSONB` | NO | `{}` | — | Quantitative exposure across batches, warehouses, and partners |
+| `ai_report` | `TEXT` | NO | — | — | Structured factual recall briefing |
+| `notification_drafts` | `JSONB` | NO | `[]` | — | Partner notification drafts awaiting owner approval |
+| `created_by` | `VARCHAR(36)` | NO | — | `FK -> users.id (RESTRICT)`, `INDEX` | Drafting staff user |
+| `approved_by` | `VARCHAR(36)` | YES | `NULL` | `FK -> users.id (SET NULL)` | Approving owner user |
+| `approved_at` | `TIMESTAMPTZ` | YES | `NULL` | — | Approval timestamp |
+| `approval_notes` | `TEXT` | YES | `NULL` | — | Owner approval notes |
+| `created_at` | `TIMESTAMPTZ` | NO | `now()` | — | Creation timestamp |
+| `updated_at` | `TIMESTAMPTZ` | NO | `now()` | — | Update timestamp |
 
 ---
 
@@ -617,6 +702,7 @@ erDiagram
 | `rmse` | `NUMERIC(12, 4)` | NO | — | — | Root Mean Squared Error |
 | `mape` | `NUMERIC(12, 4)` | YES | `NULL` | — | Mean Absolute Percentage Error (excluding zero-demand months) |
 | `mase` | `NUMERIC(12, 4)` | YES | `NULL` | — | Mean Absolute Scaled Error vs in-sample seasonal naive baseline (`0006`) |
+| `wape` | `NUMERIC(12, 4)` | YES | `NULL` | — | Weighted Absolute Percentage Error (`0011`) |
 | `test_period` | `VARCHAR(60)` | NO | — | — | Evaluated chronological window label |
 | `notes` | `TEXT` | YES | `NULL` | — | Synthetic caveat / evaluation summary |
 | `created_at` | `TIMESTAMPTZ` | NO | `now()` | — | Evaluation timestamp |
@@ -641,4 +727,4 @@ erDiagram
 #### `alembic_version`
 | Column | Type | Null | Default | Constraints / Indexes | Description |
 |---|---|---|---|---|---|
-| `version_num` | `VARCHAR(32)` | NO | — | `PK` | Active Alembic revision ID (`0009_order_hardening_invoices`, <=32 chars) |
+| `version_num` | `VARCHAR(32)` | NO | — | `PK` | Active Alembic revision ID (`0011_coa_and_recall_lineage`, <=32 chars) |

@@ -1,10 +1,22 @@
 # Yashoda SpiceChain — Automated Test Execution Report
-**Milestone:** M10 (Hardening) | **Task:** T-101  
-**Project:** Yashoda Masale ERP & AI Platform (Backend Subsystem)  
-**Test Framework:** Pytest 8.3.4 with AnyIO & Pydantic v2  
-**Total Test Cases Collected:** 444  
-**Passing Status:** 100% Passed (440 passing, 4 skipped environment-dependent tests)  
-**Failures / Errors:** 0  
+**Latest Verification:** 2026-12-04 (Post-Phases 1–5 Upgrades; M10 baseline preserved below)  
+**Project:** Yashoda SpiceChain AI (Backend + Frontend Subsystems)  
+**Latest Backend Suite (`pytest -q`, SQLite):** **508 passed, 6 skipped** across **47 test files** (0 failures; 6 PostgreSQL-only concurrency/`pg_dump` tests skipped when `TEST_DATABASE_URL` is unset)  
+**Latest Frontend Suite (`npm test`):** **58 passed, 0 failed**  
+
+---
+
+## Latest Verification Summary (2026-12-04)
+
+- **Backend static & contract checks:** `ruff check .` passed, `black --check .` clean (`147` files), `python -m scripts.check_migrations` passed (`39` tables up to `0011_coa_and_recall_lineage`), static Python AST security scan across `backend/app` clean, and `docs/api/openapi.json` synchronized (`100` paths, `133` schemas).
+- **New feature test coverage since M10:** Added dedicated verification suites for `test_checkout_and_razorpay.py` (saved shipping addresses, Pay on Delivery, Razorpay checkout + HMAC-SHA256 verification), `test_ai_forecasting_explainable.py` (`WAPE`, forecast time-series chart endpoint, 30-day reorder explanation fields), `test_coa_assistant.py` (magic-byte file checks, mandatory human QC `review_required` gate), `test_recall_intelligence.py` (bi-directional `batch_material_lots` lineage and owner-only batch-hold approval), and `test_catalog.py` owner product editing, alongside frontend Node unit modules (`checkout-utils`, `coa-utils`, `forecast-utils`, `catalog-admin-utils`, `motion`).
+- **Remaining unmeasured scope:** Automated Lighthouse CI, physical mobile device runs, external third-party penetration testing, and live Razorpay gateway webhooks (verified in Test Simulator HMAC mode locally).
+
+---
+
+## Historical M10 Hardening Baseline (T-101)
+**Total Test Cases Collected (M10):** 444  
+**Passing Status (M10):** 440 passing, 4 skipped environment-dependent tests (0 failures)
 
 ---
 

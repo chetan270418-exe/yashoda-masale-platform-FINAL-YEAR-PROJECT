@@ -2,7 +2,7 @@
 
 ## Applied
 
-- The homepage hero and sign-in/register image use `next/image`, responsive `sizes`, and a local source. The homepage hero is marked `priority`; other pages avoid remote font requests.
+- The homepage hero, shop banner, category cards, product cards, product detail view, journey frames, gallery cards, and sign-in/register image use `next/image` with responsive `sizes`, warm inline SVG `placeholder="blur"` (`blurDataURL` via `frontend/lib/image-blur.mjs`), and `formats: ["image/avif", "image/webp"]` configured in `frontend/next.config.ts`. The homepage hero, shop hero, first journey frame, and product detail photo are marked `priority`; other pages avoid remote font requests.
 - Product artwork has a CSS fallback, so missing API image URLs do not trigger failed external requests.
 - Charts, tables and filters are rendered from the data already returned by the backend; the frontend adds no charting dependency.
 - The motion system adds **no dependency**: scroll scrubbing, reveals, text splits, magnetic pointers and the particle field are built on `requestAnimationFrame`, `IntersectionObserver` and Canvas 2D.

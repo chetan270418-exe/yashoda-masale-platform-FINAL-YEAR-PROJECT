@@ -28,10 +28,14 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import JSON
 
 from app.core.db import Base
 from app.inventory.models import ProductionBatch
+
+JSON_TYPE = JSON().with_variant(postgresql.JSONB, "postgresql")
 
 #: Marker stored against every quality parameter whose limits are still unknown.
 PLACEHOLDER_SOURCE = "to_be_confirmed_with_sponsor"
@@ -220,8 +224,91 @@ class QualityDecision(Base):
         return f"<QualityDecision batch={self.batch_id} decision={self.decision}>"
 
 
+class BatchMaterialLot(Base):
+    """Many-to-many lineage linking raw material lots to production batches (Phase 5)."""
+
+    __tablename__ = "batch_material_lots"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    batch_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("production_batches.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    material_lot_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("material_lots.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    quantity_used: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint("quantity_used > 0", name="ck_batch_material_lots_qty_positive"),
+        UniqueConstraint("batch_id", "material_lot_id", name="uq_batch_material_lot"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<BatchMaterialLot batch={self.batch_id} lot={self.material_lot_id}>"
+
+
+class CoaDocumentAnalysis(Base):
+    """AI-assisted Supplier COA extraction and threshold comparison awaiting human QC review."""
+
+    __tablename__ = "coa_analyses"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("production_batches.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    supplier_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("suppliers.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    stored_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    file_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    extracted_data: Mapped[dict] = mapped_column(JSON_TYPE, nullable=False, default=dict)
+    threshold_comparison: Mapped[list] = mapped_column(JSON_TYPE, nullable=False, default=list)
+    ai_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    overall_status: Mapped[str] = mapped_column(
+        String(30), default="review_required", server_default="review_required", nullable=False
+    )
+    safety_warning: Mapped[str] = mapped_column(Text, nullable=False)
+    uploaded_by: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    review_remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "file_size_bytes > 0 AND file_size_bytes <= 5242880",
+            name="ck_coa_analyses_file_size_bounds",
+        ),
+        CheckConstraint(
+            "overall_status IN ('review_required', 'approved', 'rejected')",
+            name="ck_coa_analyses_status",
+        ),
+    )
+
+    def __repr__(self) -> str:
+        return f"<CoaDocumentAnalysis {self.id} status={self.overall_status}>"
+
+
 __all__ = [
     "PLACEHOLDER_SOURCE",
+    "BatchMaterialLot",
+    "CoaDocumentAnalysis",
     "ProductionBatch",
     "ProductionPlan",
     "ProductionStage",

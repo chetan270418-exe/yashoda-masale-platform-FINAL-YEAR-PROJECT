@@ -16,6 +16,8 @@ type TimelineState = {
 type TimelineOptions = {
   /** Number of equal-length phases. Defaults to 1 (no phases). */
   phases?: number;
+  /** Disable scroll observation (e.g., for reduced-motion fallback layouts). */
+  disabled?: boolean;
   /** Called on every animation frame with the latest timeline state. */
   onUpdate?: (state: TimelineState) => void;
 };
@@ -36,6 +38,7 @@ export function useScrollTimeline<T extends HTMLElement>(
   options: TimelineOptions = {},
 ): { phase: number } {
   const phases = Math.max(1, options.phases ?? 1);
+  const disabled = Boolean(options.disabled);
   const onUpdate = options.onUpdate;
   const onUpdateRef = useRef(onUpdate);
   const [phase, setPhase] = useState(0);
@@ -47,6 +50,11 @@ export function useScrollTimeline<T extends HTMLElement>(
   useEffect(() => {
     const element = ref.current;
     if (!element || typeof window === "undefined") return;
+    if (disabled) {
+      element.style.setProperty("--scroll-progress", "0");
+      element.style.setProperty("--scroll-direction", "0");
+      return;
+    }
 
     let frame = 0;
     let lastPhase = -1;
@@ -90,7 +98,7 @@ export function useScrollTimeline<T extends HTMLElement>(
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
     };
-  }, [ref, phases]);
+  }, [ref, phases, disabled]);
 
   return { phase };
 }

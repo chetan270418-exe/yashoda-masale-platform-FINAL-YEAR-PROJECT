@@ -8,13 +8,14 @@ from app.analytics.router import router as analytics_router
 from app.api.v1 import auth, health
 from app.audit.router import router as audit_router
 from app.catalog import router as catalog_router
-from app.core.config import get_settings
+from app.core.config import get_settings, parse_cors_origins
 from app.core.errors import register_error_handlers
 from app.core.logging import register_request_logging
 from app.inventory import router as inventory_router
 from app.orders import router as orders_router
 from app.procurement.router import router as procurement_router
 from app.production.router import router as production_router
+from app.traceability.recall_router import router as recall_router
 from app.traceability.router import router as traceability_router
 
 
@@ -23,7 +24,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title=settings.app_name, version="0.1.0")
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+        allow_origins=parse_cors_origins(settings.cors_origins),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -39,6 +40,7 @@ def create_app() -> FastAPI:
     app.include_router(procurement_router)
     app.include_router(production_router)
     app.include_router(traceability_router)
+    app.include_router(recall_router)
     app.include_router(analytics_router)
     app.include_router(audit_router)
     return app

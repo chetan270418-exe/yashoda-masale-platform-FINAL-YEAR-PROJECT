@@ -111,3 +111,75 @@ def compute_batch_expiry_risk(
         "risk_level": risk_level,
         "suggested_action": suggested_action,
     }
+
+
+def explain_reorder_decision(
+    *,
+    product_name: str,
+    sku: str,
+    available_stock: float,
+    monthly_forecast: float,
+    daily_demand: float,
+    lead_time_days: int,
+    safety_stock: float,
+    reorder_point: float,
+    reorder_needed: bool,
+    recommended_order_quantity: float,
+    forecast_source: str,
+    earliest_expiry_date: date | None = None,
+    expiring_stock_30d: float = 0.0,
+    supplier_name: str | None = None,
+) -> dict[str, Any]:
+    """Build explainable 30-day demand summary, recommended action, and plain-language narrative."""
+    shortfall_30d = max(0.0, round(monthly_forecast - available_stock, 1))
+    if expiring_stock_30d > 0 and available_stock > reorder_point:
+        recommended_action = "EXPIRY_PRIORITY_DISPATCH"
+    elif reorder_needed and shortfall_30d > 0:
+        recommended_action = "REORDER_IMMEDIATELY"
+    elif reorder_needed:
+        recommended_action = "REPLENISH_BUFFER"
+    elif available_stock <= reorder_point * 1.25:
+        recommended_action = "MONITOR_STOCK"
+    else:
+        recommended_action = "SUFFICIENT_STOCK"
+
+    source_label = forecast_source.replace("_", " ")
+    supplier_text = f"Primary linked supplier: {supplier_name}. " if supplier_name else ""
+    expiry_text = (
+        f"Earliest active released batch expires on {earliest_expiry_date.isoformat()}"
+        + (
+            f" ({expiring_stock_30d:.1f} units expiring within 30 days). "
+            if expiring_stock_30d > 0
+            else ". "
+        )
+        if earliest_expiry_date
+        else "No active released stock is currently on hand. "
+    )
+
+    if reorder_needed:
+        explanation = (
+            f"{product_name} ({sku}) has {available_stock:.1f} available units against a "
+            f"30-day predicted demand of {monthly_forecast:.1f} units ({daily_demand:.2f}/day, "
+            f"source: {source_label}). With a {lead_time_days}-day supplier lead time and "
+            f"{safety_stock:.1f} safety buffer units, stock is at or below the reorder point of "
+            f"{reorder_point:.1f} units (30-day shortfall: {shortfall_30d:.1f} units). "
+            f"{supplier_text}{expiry_text}"
+            f"Recommended action: order {recommended_order_quantity:.1f} units "
+            "to restore 45-day cover."
+        )
+    else:
+        explanation = (
+            f"{product_name} ({sku}) holds {available_stock:.1f} available units, covering the "
+            f"30-day demand forecast of {monthly_forecast:.1f} units ({daily_demand:.2f}/day, "
+            f"source: {source_label}) and staying above the {reorder_point:.1f}-unit reorder point "
+            f"({lead_time_days}-day lead time + {safety_stock:.1f} safety buffer). "
+            f"{supplier_text}{expiry_text}"
+            f"Action: {recommended_action.replace('_', ' ').lower()}."
+        )
+
+    return {
+        "predicted_monthly_demand": round(monthly_forecast, 1),
+        "expected_shortfall": shortfall_30d,
+        "recommended_action": recommended_action,
+        "explanation": explanation,
+    }

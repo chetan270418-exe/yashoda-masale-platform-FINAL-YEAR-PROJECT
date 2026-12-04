@@ -10,7 +10,7 @@ This is the exact sequence that brings up a fully populated local environment.
 
 | Tool | Version used | Notes |
 |---|---|---|
-| PostgreSQL | 18 (service `postgresql-x64-18`) | Must be running on `localhost:5432` |
+| PostgreSQL | 18 locally (`postgresql-x64-18`); CI uses `postgres:16-alpine` | Must be running on `localhost:5432` |
 | Python | 3.11 | `python` on PATH |
 | Node.js | 20+ | `npm` on PATH |
 | Backend packages | `fastapi`, `uvicorn`, `sqlalchemy`, `alembic`, `psycopg`, `bcrypt`, `pytest`, `ruff` | already installed in this environment |
@@ -20,7 +20,7 @@ This is the exact sequence that brings up a fully populated local environment.
 ```
 DATABASE_URL="postgresql+psycopg://postgres:...@localhost:5432/yashoda_masale"
 TEST_DATABASE_URL="postgresql+psycopg://postgres:...@localhost:5432/yashoda_masale_test"
-CORS_ORIGINS=["http://localhost:3000"]
+CORS_ORIGINS=["http://localhost:3000","http://127.0.0.1:3000"]
 ```
 
 Both databases (`yashoda_masale` and `yashoda_masale_test`) already exist.
@@ -32,7 +32,7 @@ Both databases (`yashoda_masale` and `yashoda_masale_test`) already exist.
 ```powershell
 cd backend
 $env:PYTHONPATH = (Get-Location).Path     # the scripts import the "app" package
-python -m alembic upgrade head             # schema -> 0009_order_hardening_invoices
+python -m alembic upgrade head             # schema -> 0011_coa_and_recall_lineage
 python scripts/seed_roles.py               # the six canonical roles
 python scripts/seed_catalog.py             # catalogue, price lists, variants
 python scripts/seed_inventory.py           # warehouses
@@ -56,7 +56,26 @@ identifier, so running it twice does not duplicate a row.
 
 ## 3. Run both servers
 
-Two separate terminals.
+Quick launch on Windows (double-click `run-app.bat` in the repo root, or run from terminal):
+
+```cmd
+run-app.bat              # prepares the database, then launches Backend (8000) and Frontend (3000)
+run-app.bat status       # ports plus a real health probe of both services
+run-app.bat stop         # kills the whole launch stack (see the note below)
+run-app.bat restart      # stop, then start again
+run-app.bat setup        # runs migrations + core seeds + frontend npm install
+run-app.bat setup-full   # setup + the synthetic dataset import
+```
+
+`run-app.bat` with no arguments is safe on a fresh clone: it checks PostgreSQL, applies any
+pending migrations and seeds the database when the roles table is empty, then opens the two
+service windows.
+
+> `stop` kills the whole process stack, not only the process holding the port. The Next.js dev
+> server supervises its worker and respawns it within a second, so killing just the port owner
+> leaves the frontend running.
+
+Or run manually in two separate terminals:
 
 **Backend**
 
@@ -82,7 +101,9 @@ npm run dev
 | Health | http://127.0.0.1:8000/api/v1/health/ready |
 
 The frontend reads `NEXT_PUBLIC_API_BASE_URL` and falls back to
-`http://localhost:8000/api/v1`, which is the backend above.
+`http://127.0.0.1:8000/api/v1`, which is the backend above. Both `http://localhost:3000`
+and `http://127.0.0.1:3000` are accepted by the backend CORS parser (which supports both
+JSON array and comma-separated string values).
 
 ---
 
@@ -135,13 +156,13 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/auth/login `
 
 ```powershell
 cd backend
-python -m pytest -q          # 475 passed, 6 skipped
-python -m ruff check .       # all checks passed
+python -m pytest -q
+python -m ruff check .
 
 cd ..\frontend
-npm run typecheck            # clean
-npm test                     # 23 passed
-npm run build                # Next.js 16.4.6, 10 routes
+npm run typecheck
+npm test
+npm run build
 ```
 
 ---

@@ -14,15 +14,21 @@ from sqlalchemy.orm import Session
 from app.auth.dependencies import require_roles
 from app.auth.models import User
 from app.core.db import get_db
-from app.production import service
+from app.core.rate_limit import RateLimiter
+from app.production import coa_service, service
 from app.production.schemas import (
     BatchCreate,
+    BatchMaterialLotInput,
+    BatchMaterialLotRead,
     BatchQualityStatus,
     BatchQuantityRequest,
     BatchRead,
     BatchReleaseRequest,
     BatchReleaseResponse,
     BatchTransitionRequest,
+    CoaAnalysisRead,
+    CoaAnalyzeRequest,
+    CoaReviewRequest,
     ProductionPlanCreate,
     ProductionPlanRead,
     ProductionStageRead,
@@ -40,6 +46,7 @@ router = APIRouter(prefix="/api/v1/production", tags=["production"])
 # Singletons to prevent FastAPI dependency re-instantiation / Ruff B008 warnings
 require_production_writer = require_roles("owner", "factory")
 require_production_reader = require_roles("owner", "factory", "warehouse")
+coa_rate_limiter = RateLimiter(max_requests=20, window_seconds=60, name="ai_coa")
 
 
 def _batch_read(batch, db: Session) -> BatchRead:
@@ -119,6 +126,9 @@ def create_production_batch(
         expiry_date=payload.expiry_date,
         actor_id=current_user.id,
         actual_qty=payload.actual_qty,
+        material_lots=(
+            [m.model_dump() for m in payload.material_lots] if payload.material_lots else None
+        ),
     )
     return _batch_read(batch, db)
 
@@ -350,3 +360,125 @@ def get_batch_state_machine(
 ) -> dict[str, list[str]]:
     """Return the single transition table used to validate every batch status change."""
     return {status: sorted(targets) for status, targets in ALLOWED_TRANSITIONS.items()}
+
+
+@router.post(
+    "/batches/{batch_id}/material-lots",
+    response_model=BatchMaterialLotRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Link a raw material lot to a production batch (Phase 5 traceability)",
+)
+def link_batch_material_lot(
+    batch_id: uuid.UUID,
+    payload: BatchMaterialLotInput,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_production_writer)],
+) -> BatchMaterialLotRead:
+    """Record consumption of a raw material lot in a production batch."""
+    service.link_material_lot_to_batch(
+        db,
+        batch_id=batch_id,
+        material_lot_id=payload.material_lot_id,
+        quantity_used=payload.quantity_used,
+        actor_id=current_user.id,
+        notes=payload.notes,
+    )
+    rows = service.list_batch_material_lots(db, batch_id)
+    match = next(row for row in rows if row["material_lot_id"] == payload.material_lot_id)
+    return BatchMaterialLotRead(**match)
+
+
+@router.get(
+    "/batches/{batch_id}/material-lots",
+    response_model=list[BatchMaterialLotRead],
+    summary="List raw material lots linked to a production batch",
+)
+def list_batch_material_lots(
+    batch_id: uuid.UUID,
+    db: Annotated[Session, Depends(get_db)],
+    _current_user: Annotated[User, Depends(require_production_reader)],
+) -> list[BatchMaterialLotRead]:
+    """Return upstream raw material lots and supplier provenance for a batch."""
+    rows = service.list_batch_material_lots(db, batch_id)
+    return [BatchMaterialLotRead(**row) for row in rows]
+
+
+@router.post(
+    "/coa/analyze",
+    response_model=CoaAnalysisRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(coa_rate_limiter)],
+    summary="Upload and analyze a Supplier Certificate of Analysis (AI Quality Assistant)",
+)
+def analyze_supplier_coa(
+    payload: CoaAnalyzeRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_production_writer)],
+) -> CoaAnalysisRead:
+    """Validate magic bytes (PDF/PNG/JPEG <= 5 MB), extract COA metrics, compare against
+    configured QualityParameters, and queue mandatory human QC review."""
+    analysis = coa_service.analyze_coa_document(
+        db,
+        filename=payload.filename,
+        content_base64=payload.content_base64,
+        declared_content_type=payload.content_type,
+        batch_id=payload.batch_id,
+        supplier_id=payload.supplier_id,
+        actor_id=current_user.id,
+    )
+    return CoaAnalysisRead.model_validate(analysis)
+
+
+@router.get(
+    "/coa",
+    response_model=list[CoaAnalysisRead],
+    summary="List Supplier COA analyses",
+)
+def list_coa_analyses(
+    db: Annotated[Session, Depends(get_db)],
+    _current_user: Annotated[User, Depends(require_production_reader)],
+    batch_id: uuid.UUID | None = Query(None, description="Optional batch UUID filter"),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+) -> list[CoaAnalysisRead]:
+    """List COA document analyses newest first."""
+    rows = coa_service.list_coa_analyses(db, batch_id=batch_id, limit=limit, offset=offset)
+    return [CoaAnalysisRead.model_validate(r) for r in rows]
+
+
+@router.get(
+    "/coa/{coa_id}",
+    response_model=CoaAnalysisRead,
+    summary="Get one COA document analysis",
+)
+def get_coa_analysis(
+    coa_id: uuid.UUID,
+    db: Annotated[Session, Depends(get_db)],
+    _current_user: Annotated[User, Depends(require_production_reader)],
+) -> CoaAnalysisRead:
+    """Retrieve one COA analysis with extracted values and parameter comparison."""
+    row = coa_service.get_coa_analysis(db, coa_id)
+    return CoaAnalysisRead.model_validate(row)
+
+
+@router.post(
+    "/coa/{coa_id}/review",
+    response_model=CoaAnalysisRead,
+    summary="Human QC approval or rejection of a COA analysis",
+)
+def review_coa_analysis(
+    coa_id: uuid.UUID,
+    payload: CoaReviewRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_production_writer)],
+) -> CoaAnalysisRead:
+    """Record mandatory human QC decision ('approved' or 'rejected') on a COA analysis."""
+    row = coa_service.review_coa_analysis(
+        db,
+        coa_id=coa_id,
+        decision=payload.decision,
+        actor_id=current_user.id,
+        review_remarks=payload.review_remarks,
+        record_quality_checks=payload.record_quality_checks,
+    )
+    return CoaAnalysisRead.model_validate(row)

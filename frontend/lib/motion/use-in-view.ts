@@ -9,8 +9,11 @@ import type { RefObject } from "react";
  * Used by the reveal system. `once` keeps the reveal played so content never
  * flickers back to its hidden state when the user scrolls past it again.
  */
-export function useInView(ref: RefObject<Element | null>, options: { threshold?: number; once?: boolean } = {}) {
-  const { threshold = 0.15, once = true } = options;
+export function useInView(
+  ref: RefObject<Element | null>,
+  options: { threshold?: number; once?: boolean; rootMargin?: string } = {},
+) {
+  const { threshold = 0.15, once = true, rootMargin = "0px 0px -8% 0px" } = options;
   const [inView, setInView] = useState(false);
 
   useEffect(() => {
@@ -30,11 +33,11 @@ export function useInView(ref: RefObject<Element | null>, options: { threshold?:
           setInView(false);
         }
       },
-      { threshold, rootMargin: "0px 0px -8% 0px" },
+      { threshold, rootMargin },
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref, threshold, once]);
+  }, [ref, threshold, once, rootMargin]);
 
   return inView;
 }

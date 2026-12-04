@@ -2174,6 +2174,122 @@
         }
       }
     },
+    "/api/v1/orders/shipping-address": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Get the authenticated user's remembered default delivery address",
+        "description": "Return the signed-in user's default checkout address, or null if none is saved.",
+        "operationId": "get_my_shipping_address_api_v1_orders_shipping_address_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/UserAddressRead"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get My Shipping Address Api V1 Orders Shipping Address Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Save or update the authenticated user's default delivery address",
+        "description": "Save or update the signed-in user's default checkout delivery address.",
+        "operationId": "put_my_shipping_address_api_v1_orders_shipping_address_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShippingAddressInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserAddressRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/orders/{order_id}": {
       "get": {
         "tags": [
@@ -3127,6 +3243,206 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PaymentRecordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{order_id}/payments/razorpay/create-order": {
+      "post": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Initialize Razorpay Hosted Checkout or Simulator session for an order",
+        "description": "Create a Razorpay order (live API when configured, offline simulator otherwise).",
+        "operationId": "create_razorpay_order_api_v1_orders__order_id__payments_razorpay_create_order_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RazorpayOrderCreateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{order_id}/payments/razorpay/simulate": {
+      "post": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Simulate Card, UPI, Netbanking or failure in offline local Razorpay mode",
+        "description": "Simulate Razorpay authorization offline (zero card data stored; D-009).",
+        "operationId": "simulate_razorpay_api_v1_orders__order_id__payments_razorpay_simulate_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RazorpaySimulateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RazorpaySimulateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{order_id}/payments/razorpay/verify": {
+      "post": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Verify Razorpay HMAC-SHA256 payment signature and mark invoice paid",
+        "description": "Verify Razorpay payment signature and atomically settle invoice (B12, D-009).",
+        "operationId": "verify_razorpay_payment_api_v1_orders__order_id__payments_razorpay_verify_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RazorpayVerifyRequest"
               }
             }
           }
@@ -4119,7 +4435,7 @@
           "ai"
         ],
         "summary": "Get Reorder Recommendations",
-        "description": "Staff/Owner: Retrieve reorder recommendations with transparent inputs (Rule 129, B1, B2).",
+        "description": "Staff/Owner: Retrieve explainable reorder recommendations (Rule 129, B1, B2).",
         "operationId": "get_reorder_recommendations_api_v1_ai_recommendations_reorder_get",
         "parameters": [
           {
@@ -5937,6 +6253,424 @@
         }
       }
     },
+    "/api/v1/production/batches/{batch_id}/material-lots": {
+      "post": {
+        "tags": [
+          "production"
+        ],
+        "summary": "Link a raw material lot to a production batch (Phase 5 traceability)",
+        "description": "Record consumption of a raw material lot in a production batch.",
+        "operationId": "link_batch_material_lot_api_v1_production_batches__batch_id__material_lots_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchMaterialLotInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchMaterialLotRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "production"
+        ],
+        "summary": "List raw material lots linked to a production batch",
+        "description": "Return upstream raw material lots and supplier provenance for a batch.",
+        "operationId": "list_batch_material_lots_api_v1_production_batches__batch_id__material_lots_get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BatchMaterialLotRead"
+                  },
+                  "title": "Response List Batch Material Lots Api V1 Production Batches  Batch Id  Material Lots Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/production/coa/analyze": {
+      "post": {
+        "tags": [
+          "production"
+        ],
+        "summary": "Upload and analyze a Supplier Certificate of Analysis (AI Quality Assistant)",
+        "description": "Validate magic bytes (PDF/PNG/JPEG <= 5 MB), extract COA metrics, compare against\nconfigured QualityParameters, and queue mandatory human QC review.",
+        "operationId": "analyze_supplier_coa_api_v1_production_coa_analyze_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoaAnalyzeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoaAnalysisRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/production/coa": {
+      "get": {
+        "tags": [
+          "production"
+        ],
+        "summary": "List Supplier COA analyses",
+        "description": "List COA document analyses newest first.",
+        "operationId": "list_coa_analyses_api_v1_production_coa_get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional batch UUID filter",
+              "title": "Batch Id"
+            },
+            "description": "Optional batch UUID filter"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CoaAnalysisRead"
+                  },
+                  "title": "Response List Coa Analyses Api V1 Production Coa Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/production/coa/{coa_id}": {
+      "get": {
+        "tags": [
+          "production"
+        ],
+        "summary": "Get one COA document analysis",
+        "description": "Retrieve one COA analysis with extracted values and parameter comparison.",
+        "operationId": "get_coa_analysis_api_v1_production_coa__coa_id__get",
+        "parameters": [
+          {
+            "name": "coa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Coa Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoaAnalysisRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/production/coa/{coa_id}/review": {
+      "post": {
+        "tags": [
+          "production"
+        ],
+        "summary": "Human QC approval or rejection of a COA analysis",
+        "description": "Record mandatory human QC decision ('approved' or 'rejected') on a COA analysis.",
+        "operationId": "review_coa_analysis_api_v1_production_coa__coa_id__review_post",
+        "parameters": [
+          {
+            "name": "coa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Coa Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoaReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoaAnalysisRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/traceability/scans": {
       "get": {
         "tags": [
@@ -6307,6 +7041,528 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PublicTraceabilityResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recalls/lineage/batch/{batch_id}": {
+      "get": {
+        "tags": [
+          "recalls"
+        ],
+        "summary": "Bi-directional traceability graph centered on a production batch",
+        "description": "Trace upstream (Supplier -> Raw Material -> Lot) and downstream (QC -> Partners).",
+        "operationId": "get_batch_lineage_api_v1_recalls_lineage_batch__batch_id__get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceabilityLineageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recalls/lineage/material-lot/{lot_id}": {
+      "get": {
+        "tags": [
+          "recalls"
+        ],
+        "summary": "Forward traceability graph from a raw material lot",
+        "description": "Trace forward from a raw material lot to batches, warehouses, and partners.",
+        "operationId": "get_material_lot_lineage_api_v1_recalls_lineage_material_lot__lot_id__get",
+        "parameters": [
+          {
+            "name": "lot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lot Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceabilityLineageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recalls/lineage/order/{order_id}": {
+      "get": {
+        "tags": [
+          "recalls"
+        ],
+        "summary": "Backward traceability graph from a customer or dealer order",
+        "description": "Trace backward from an order to batches, QC records, raw material lots, and suppliers.",
+        "operationId": "get_order_lineage_api_v1_recalls_lineage_order__order_id__get",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceabilityLineageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recalls": {
+      "post": {
+        "tags": [
+          "recalls"
+        ],
+        "summary": "Create a DRAFT AI recall investigation and notification drafts",
+        "description": "Build trace impact report and notification drafts (strictly DRAFT until Owner approves).",
+        "operationId": "create_recall_api_v1_recalls_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecallInvestigationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecallInvestigationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "recalls"
+        ],
+        "summary": "List recall investigations",
+        "description": "List recall investigations newest first (Owner and Factory).",
+        "operationId": "list_recalls_api_v1_recalls_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecallInvestigationRead"
+                  },
+                  "title": "Response List Recalls Api V1 Recalls Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recalls/{recall_id}": {
+      "get": {
+        "tags": [
+          "recalls"
+        ],
+        "summary": "Get one recall investigation",
+        "description": "Retrieve recall investigation with full trace graph and notification drafts.",
+        "operationId": "get_recall_api_v1_recalls__recall_id__get",
+        "parameters": [
+          {
+            "name": "recall_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Recall Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecallInvestigationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recalls/{recall_id}/approve": {
+      "post": {
+        "tags": [
+          "recalls"
+        ],
+        "summary": "Owner approves recall notification drafts and optional batch holds",
+        "description": "Human-in-the-loop Owner sign-off on recall notifications and batch holds.",
+        "operationId": "approve_recall_api_v1_recalls__recall_id__approve_post",
+        "parameters": [
+          {
+            "name": "recall_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Recall Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecallApproveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecallApprovalOutcome"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recalls/{recall_id}/reject": {
+      "post": {
+        "tags": [
+          "recalls"
+        ],
+        "summary": "Owner cancels/rejects a draft recall investigation",
+        "description": "Reject a draft recall investigation without modifying batch status.",
+        "operationId": "reject_recall_api_v1_recalls__recall_id__reject_post",
+        "parameters": [
+          {
+            "name": "recall_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Recall Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RecallRejectRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecallInvestigationRead"
                 }
               }
             }
@@ -7038,6 +8294,22 @@
             ],
             "title": "Actual Qty",
             "description": "Produced quantity, when it is already known (Numeric 14, 3)"
+          },
+          "material_lots": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BatchMaterialLotInput"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Lots",
+            "description": "Optional raw material lots consumed in this production batch"
           }
         },
         "type": "object",
@@ -7290,6 +8562,129 @@
           "total"
         ],
         "title": "BatchExpiryRiskResponse"
+      },
+      "BatchMaterialLotInput": {
+        "properties": {
+          "material_lot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Material Lot Id",
+            "description": "Source raw material lot UUID"
+          },
+          "quantity_used": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity Used",
+            "description": "Quantity consumed from the raw material lot"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material_lot_id",
+          "quantity_used"
+        ],
+        "title": "BatchMaterialLotInput",
+        "description": "Raw material lot consumed when producing a batch."
+      },
+      "BatchMaterialLotRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "material_lot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Material Lot Id"
+          },
+          "lot_code": {
+            "type": "string",
+            "title": "Lot Code"
+          },
+          "raw_material_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Raw Material Id"
+          },
+          "raw_material_name": {
+            "type": "string",
+            "title": "Raw Material Name"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "supplier_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Supplier Id"
+          },
+          "supplier_name": {
+            "type": "string",
+            "title": "Supplier Name"
+          },
+          "quantity_used": {
+            "type": "string",
+            "title": "Quantity Used"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "batch_id",
+          "material_lot_id",
+          "lot_code",
+          "raw_material_id",
+          "raw_material_name",
+          "unit",
+          "supplier_id",
+          "supplier_name",
+          "quantity_used",
+          "created_at"
+        ],
+        "title": "BatchMaterialLotRead",
+        "description": "Linked raw material lot and supplier provenance for a production batch."
       },
       "BatchQualityStatus": {
         "properties": {
@@ -7737,6 +9132,236 @@
         ],
         "title": "ChatResponse"
       },
+      "CoaAnalysisRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Id"
+          },
+          "original_filename": {
+            "type": "string",
+            "title": "Original Filename"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "file_size_bytes": {
+            "type": "integer",
+            "title": "File Size Bytes"
+          },
+          "file_sha256": {
+            "type": "string",
+            "title": "File Sha256"
+          },
+          "extracted_data": {
+            "type": "object",
+            "title": "Extracted Data"
+          },
+          "threshold_comparison": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Threshold Comparison"
+          },
+          "ai_summary": {
+            "type": "string",
+            "title": "Ai Summary"
+          },
+          "overall_status": {
+            "type": "string",
+            "title": "Overall Status"
+          },
+          "safety_warning": {
+            "type": "string",
+            "title": "Safety Warning"
+          },
+          "uploaded_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Uploaded By"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "review_remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Remarks"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "original_filename",
+          "content_type",
+          "file_size_bytes",
+          "file_sha256",
+          "ai_summary",
+          "overall_status",
+          "safety_warning",
+          "uploaded_by",
+          "created_at"
+        ],
+        "title": "CoaAnalysisRead",
+        "description": "Read schema for an AI-assisted COA document analysis."
+      },
+      "CoaAnalyzeRequest": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Filename"
+          },
+          "content_base64": {
+            "type": "string",
+            "maxLength": 8000000,
+            "minLength": 4,
+            "title": "Content Base64",
+            "description": "Base64-encoded PDF, PNG, or JPEG document bytes (max 5 MB decoded)"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
+          },
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id",
+            "description": "Optional production batch UUID"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Id",
+            "description": "Optional supplier UUID"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename",
+          "content_base64"
+        ],
+        "title": "CoaAnalyzeRequest",
+        "description": "Supplier COA upload payload (magic-byte verified; PDF/PNG/JPEG <= 5 MB)."
+      },
+      "CoaReviewRequest": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ],
+            "title": "Decision"
+          },
+          "review_remarks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Remarks"
+          },
+          "record_quality_checks": {
+            "type": "boolean",
+            "title": "Record Quality Checks",
+            "description": "When approved and batch_id is linked, copy matched numeric COA measurements into batch quality_checks (limits still apply strictly).",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "CoaReviewRequest",
+        "description": "Mandatory human QC approval/rejection of an AI COA analysis."
+      },
       "DraftApprovalResponse": {
         "properties": {
           "draft_id": {
@@ -7913,6 +9538,17 @@
               }
             ],
             "title": "Mape"
+          },
+          "wape": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wape"
           },
           "test_period": {
             "type": "string",
@@ -8290,6 +9926,28 @@
               }
             ],
             "title": "Payment Reference"
+          },
+          "razorpay_order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Razorpay Order Id"
+          },
+          "razorpay_payment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Razorpay Payment Id"
           },
           "paid_at": {
             "anyOf": [
@@ -8860,6 +10518,39 @@
             ],
             "title": "Warehouse Id",
             "description": "Optional preferred warehouse UUID for stock reservation."
+          },
+          "shipping_address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShippingAddressInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional delivery address captured at checkout."
+          },
+          "save_address": {
+            "type": "boolean",
+            "title": "Save Address",
+            "description": "Remember shipping_address as the user's default address when provided.",
+            "default": true
+          },
+          "payment_option": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "razorpay_online",
+                  "pay_on_delivery"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Option",
+            "description": "Selected checkout payment option ('razorpay_online' or 'pay_on_delivery')."
           }
         },
         "type": "object",
@@ -9222,6 +10913,102 @@
             ],
             "title": "Idempotency Key",
             "description": "Idempotency key for request replay"
+          },
+          "recipient_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Name",
+            "description": "Delivery recipient name"
+          },
+          "shipping_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Phone",
+            "description": "Delivery contact phone"
+          },
+          "shipping_address_line1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Address Line1",
+            "description": "Delivery street address line 1"
+          },
+          "shipping_address_line2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Address Line2",
+            "description": "Delivery street address line 2"
+          },
+          "shipping_city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping City",
+            "description": "Delivery city"
+          },
+          "shipping_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping State",
+            "description": "Delivery state"
+          },
+          "shipping_postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Postal Code",
+            "description": "Delivery 6-digit PIN code"
+          },
+          "payment_method_preference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method Preference",
+            "description": "Preferred payment flow ('razorpay_online' or 'pay_on_delivery')"
           },
           "created_at": {
             "type": "string",
@@ -10679,6 +12466,531 @@
         "title": "RawMaterialRead",
         "description": "Read schema for a raw material."
       },
+      "RazorpayOrderCreateResponse": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Order Id"
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invoice Id"
+          },
+          "razorpay_order_id": {
+            "type": "string",
+            "title": "Razorpay Order Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "INR"
+          },
+          "key_id": {
+            "type": "string",
+            "title": "Key Id"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "razorpay_live",
+              "simulator"
+            ],
+            "title": "Mode"
+          },
+          "prefill_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefill Name"
+          },
+          "prefill_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefill Email"
+          },
+          "prefill_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefill Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "invoice_id",
+          "razorpay_order_id",
+          "amount_paise",
+          "key_id",
+          "mode"
+        ],
+        "title": "RazorpayOrderCreateResponse",
+        "description": "Response from initiating Razorpay Hosted Checkout or Simulator session."
+      },
+      "RazorpaySimulateRequest": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "card",
+              "upi",
+              "netbanking"
+            ],
+            "title": "Channel",
+            "default": "upi"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "success",
+              "failure"
+            ],
+            "title": "Outcome",
+            "default": "success"
+          }
+        },
+        "type": "object",
+        "title": "RazorpaySimulateRequest",
+        "description": "Offline test simulator payload (zero raw card data stored; D-009)."
+      },
+      "RazorpaySimulateResponse": {
+        "properties": {
+          "razorpay_order_id": {
+            "type": "string",
+            "title": "Razorpay Order Id"
+          },
+          "razorpay_payment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Razorpay Payment Id"
+          },
+          "razorpay_signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Razorpay Signature"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "razorpay_order_id",
+          "channel",
+          "outcome",
+          "message"
+        ],
+        "title": "RazorpaySimulateResponse",
+        "description": "Result from offline Razorpay Test Simulator."
+      },
+      "RazorpayVerifyRequest": {
+        "properties": {
+          "razorpay_order_id": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 4,
+            "title": "Razorpay Order Id"
+          },
+          "razorpay_payment_id": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 4,
+            "title": "Razorpay Payment Id"
+          },
+          "razorpay_signature": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 16,
+            "title": "Razorpay Signature"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "card",
+              "upi",
+              "netbanking",
+              "razorpay"
+            ],
+            "title": "Channel",
+            "default": "razorpay"
+          }
+        },
+        "type": "object",
+        "required": [
+          "razorpay_order_id",
+          "razorpay_payment_id",
+          "razorpay_signature"
+        ],
+        "title": "RazorpayVerifyRequest",
+        "description": "HMAC-SHA256 verification payload returned by Razorpay Checkout or Test Simulator."
+      },
+      "RecallApprovalOutcome": {
+        "properties": {
+          "recall": {
+            "$ref": "#/components/schemas/RecallInvestigationRead"
+          },
+          "approved_notification_count": {
+            "type": "integer",
+            "title": "Approved Notification Count"
+          },
+          "held_batch_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Held Batch Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recall",
+          "approved_notification_count"
+        ],
+        "title": "RecallApprovalOutcome",
+        "description": "Result returned after owner human approval of a recall draft."
+      },
+      "RecallApproveRequest": {
+        "properties": {
+          "approve_notifications": {
+            "type": "boolean",
+            "title": "Approve Notifications",
+            "default": true
+          },
+          "selected_recipient_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Recipient Ids",
+            "description": "Approve only specific recipient_ids; omit to approve all drafts."
+          },
+          "hold_affected_batches": {
+            "type": "boolean",
+            "title": "Hold Affected Batches",
+            "description": "When true, transitions any affected 'released' batches to 'on_hold' via the canonical batch state machine (blocks FEFO reservations).",
+            "default": false
+          },
+          "approval_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Notes"
+          },
+          "edited_drafts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RecallNotificationDraftUpdate"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Drafts"
+          }
+        },
+        "type": "object",
+        "title": "RecallApproveRequest",
+        "description": "Human approval of recall notification drafts and optional quarantine hold on batches."
+      },
+      "RecallInvestigationCreate": {
+        "properties": {
+          "trigger_type": {
+            "type": "string",
+            "enum": [
+              "material_lot",
+              "production_batch",
+              "supplier"
+            ],
+            "title": "Trigger Type"
+          },
+          "trigger_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trigger Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Reason"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Severity",
+            "default": "high"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trigger_type",
+          "trigger_id",
+          "reason"
+        ],
+        "title": "RecallInvestigationCreate",
+        "description": "Request payload to draft a recall investigation (starts strictly in 'draft' status)."
+      },
+      "RecallInvestigationRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "recall_code": {
+            "type": "string",
+            "title": "Recall Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "trigger_type": {
+            "type": "string",
+            "title": "Trigger Type"
+          },
+          "trigger_id": {
+            "type": "string",
+            "title": "Trigger Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "trace_graph": {
+            "type": "object",
+            "title": "Trace Graph"
+          },
+          "impact_summary": {
+            "type": "object",
+            "title": "Impact Summary"
+          },
+          "ai_report": {
+            "type": "string",
+            "title": "Ai Report"
+          },
+          "notification_drafts": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Notification Drafts"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Created By"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approval_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Notes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "recall_code",
+          "title",
+          "trigger_type",
+          "trigger_id",
+          "reason",
+          "severity",
+          "status",
+          "ai_report",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RecallInvestigationRead",
+        "description": "Read schema for a recall investigation record."
+      },
+      "RecallNotificationDraftUpdate": {
+        "properties": {
+          "recipient_id": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Recipient Id"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "message_body": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000,
+                "minLength": 5
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipient_id"
+        ],
+        "title": "RecallNotificationDraftUpdate",
+        "description": "Optional edits to a recall notification draft before human approval."
+      },
+      "RecallRejectRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "RecallRejectRequest",
+        "description": "Reject / cancel a recall draft without sending notifications or altering batch status."
+      },
       "ReorderRecommendationItem": {
         "properties": {
           "variant_id": {
@@ -10700,6 +13012,18 @@
           "monthly_forecast": {
             "type": "number",
             "title": "Monthly Forecast"
+          },
+          "predicted_monthly_demand": {
+            "type": "number",
+            "title": "Predicted Monthly Demand"
+          },
+          "expected_shortfall": {
+            "type": "number",
+            "title": "Expected Shortfall"
+          },
+          "recommended_action": {
+            "type": "string",
+            "title": "Recommended Action"
           },
           "daily_demand": {
             "type": "number",
@@ -10729,6 +13053,39 @@
             "type": "string",
             "title": "Forecast Source",
             "default": "seasonal_naive"
+          },
+          "earliest_expiry_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest Expiry Date"
+          },
+          "expiring_stock_30d": {
+            "type": "number",
+            "title": "Expiring Stock 30D",
+            "default": 0.0
+          },
+          "supplier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Name"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation",
+            "default": ""
           }
         },
         "type": "object",
@@ -10738,6 +13095,9 @@
           "product_name",
           "available_stock",
           "monthly_forecast",
+          "predicted_monthly_demand",
+          "expected_shortfall",
+          "recommended_action",
           "daily_demand",
           "lead_time_days",
           "safety_stock",
@@ -11141,6 +13501,71 @@
         ],
         "title": "ShipmentStatusUpdateRequest",
         "description": "Payload to advance shipment status."
+      },
+      "ShippingAddressInput": {
+        "properties": {
+          "recipient_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Recipient Name"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 10,
+            "title": "Phone",
+            "description": "10-digit Indian mobile number (optionally prefixed with +91)."
+          },
+          "address_line1": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 4,
+            "title": "Address Line1"
+          },
+          "address_line2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Line2"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "City"
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "State"
+          },
+          "postal_code": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 6,
+            "title": "Postal Code",
+            "description": "6-digit Indian PIN code."
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipient_name",
+          "phone",
+          "address_line1",
+          "city",
+          "state",
+          "postal_code"
+        ],
+        "title": "ShippingAddressInput",
+        "description": "Validated Indian delivery address for order checkout."
       },
       "SlowMoverItem": {
         "properties": {
@@ -11804,6 +14229,192 @@
           "created_at"
         ],
         "title": "ToolRunLogItem"
+      },
+      "TraceabilityLineageResponse": {
+        "properties": {
+          "target_type": {
+            "type": "string",
+            "enum": [
+              "material_lot",
+              "production_batch",
+              "supplier",
+              "order"
+            ],
+            "title": "Target Type"
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Id"
+          },
+          "suppliers": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Suppliers"
+          },
+          "raw_materials": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Raw Materials"
+          },
+          "material_lots": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Material Lots"
+          },
+          "batch_material_links": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Batch Material Links"
+          },
+          "production_batches": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Production Batches"
+          },
+          "quality_records": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Quality Records"
+          },
+          "warehouse_balances": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Warehouse Balances"
+          },
+          "orders": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Orders"
+          },
+          "distributors": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Distributors"
+          },
+          "dealers": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Dealers"
+          },
+          "consumers": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Consumers"
+          },
+          "impact_summary": {
+            "type": "object",
+            "title": "Impact Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_type",
+          "target_id"
+        ],
+        "title": "TraceabilityLineageResponse",
+        "description": "Full supply-chain lineage graph across Supplier, Raw Material, Batch, QC, and Partners."
+      },
+      "UserAddressRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "recipient_name": {
+            "type": "string",
+            "title": "Recipient Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "address_line1": {
+            "type": "string",
+            "title": "Address Line1"
+          },
+          "address_line2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Line2"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "postal_code": {
+            "type": "string",
+            "title": "Postal Code"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "default": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "recipient_name",
+          "phone",
+          "address_line1",
+          "city",
+          "state",
+          "postal_code",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "UserAddressRead",
+        "description": "Read schema for a user's saved default delivery address."
       },
       "UserAdminUpdate": {
         "properties": {

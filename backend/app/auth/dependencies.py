@@ -90,16 +90,28 @@ require_role = require_roles
 # Reusable singletons for common roles (prevents B008 ruff warning in route signatures)
 require_owner = require_roles("owner")
 
-# Rate limiter for login endpoint
+# Rate limiter for login endpoint. Only failed attempts are counted (see
+# app/api/v1/auth.py), so the limit is about guessing one account, not about
+# how many accounts are used from the same machine.
 login_rate_limiter = RateLimiter(
     max_requests=get_settings().login_rate_limit_max,
     window_seconds=get_settings().login_rate_limit_window_seconds,
     name="login",
 )
 
-# Rate limiter for password reset endpoints
+# Secondary per-IP backstop for failed login attempts so credential spraying
+# across many different email addresses from one IP is still bounded without
+# affecting normal multi-account switching.
+login_ip_rate_limiter = RateLimiter(
+    max_requests=max(25, get_settings().login_rate_limit_max * 5),
+    window_seconds=get_settings().login_rate_limit_window_seconds,
+    name="login_ip",
+)
+
+# Rate limiter for password reset endpoints. These stay strict and count every
+# request, because a reset link must not be spammed.
 password_reset_rate_limiter = RateLimiter(
-    max_requests=get_settings().login_rate_limit_max,
+    max_requests=get_settings().password_reset_rate_limit_max,
     window_seconds=get_settings().login_rate_limit_window_seconds,
     name="password_reset",
 )

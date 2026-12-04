@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body>
-    <noscript><style>{".reveal{opacity:1 !important;transform:none !important}.split-word{opacity:1 !important;transform:none !important}"}</style></noscript>
+  return <html lang="en" data-scroll-behavior="smooth"><body>
+    <noscript><style>{".reveal{opacity:1 !important;transform:none !important}.split-word{opacity:1 !important;transform:none !important}.image-mask-clip{clip-path:inset(0) !important}.line-mask-inner{opacity:1 !important;transform:none !important}.scroll-word{opacity:1 !important}.journey-frame:first-child{opacity:1 !important}"}</style></noscript>
     <AppProviders><SiteLoader/><SiteHeader/><main id="main">{children}</main><SiteFooter/></AppProviders>
   </body></html>;
 }

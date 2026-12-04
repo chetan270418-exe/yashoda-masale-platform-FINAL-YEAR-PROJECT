@@ -155,7 +155,7 @@ def get_sales_summary(
     if group_by == GROUP_BY_PRODUCT:
         key_expr = Product.name
         label_expr = Product.name
-        group_exprs = (Product.id, Product.name)
+        group_exprs = (Product.name,)
         joins = [
             (Order, Order.id == OrderItem.order_id),
             (ProductVariant, ProductVariant.id == OrderItem.variant_id),

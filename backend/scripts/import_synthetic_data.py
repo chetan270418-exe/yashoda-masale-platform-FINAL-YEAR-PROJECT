@@ -37,7 +37,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.auth.models import Role, User
@@ -66,14 +66,7 @@ def uid(key: str) -> uuid.UUID:
 
 # The seeded catalogue points its variants at local photography; the imported
 # products cycle through the same local images so every card has a picture.
-PRODUCT_IMAGES = [
-    "/images/gallery/gallery-01-colourful-bowls.jpg",
-    "/images/gallery/gallery-02-black-bowls.jpg",
-    "/images/gallery/gallery-03-ceramic-bowls.jpg",
-    "/images/gallery/gallery-05-single-spoon.jpg",
-    "/images/story/story-01-wooden-spoons.jpg",
-    "/images/promo/promo-02-table-spoons.jpg",
-]
+PRODUCT_IMAGES = [f"/images/products/product-{index:02d}.jpg" for index in range(1, 13)]
 
 CARRIERS = ["Yashoda Logistics", "Maharashtra Roadways", "Sahyadri Freight", "Deccan Carriers"]
 
@@ -181,10 +174,25 @@ def import_catalog(session: Session, package: Path) -> dict[str, str]:
     if products:
         session.execute(Product.__table__.insert(), products)
 
+    product_rank = {
+        row["product_id"]: rank
+        for rank, row in enumerate(
+            sorted(product_rows, key=lambda r: (r["name"].strip().lower(), r["product_id"]))
+        )
+    }
+    variant_offset: dict[str, int] = {}
+
     variant_records: list[dict] = []
-    for index, row in enumerate(variant_rows):
+    variant_refreshes: list[dict] = []
+    for row in variant_rows:
         variant_id = variants[row["variant_id"]]
+        pid = row["product_id"]
+        offset = variant_offset.get(pid, 0)
+        variant_offset[pid] = offset + 1
+        image = PRODUCT_IMAGES[(product_rank.get(pid, 0) + offset) % len(PRODUCT_IMAGES)]
         if session.get(ProductVariant, variant_id) is not None:
+            # Keep the photography of an already imported variant current.
+            variant_refreshes.append({"id": variant_id, "image_url": image})
             continue
         variant_records.append(
             {
@@ -192,13 +200,15 @@ def import_catalog(session: Session, package: Path) -> dict[str, str]:
                 "product_id": uid("PRD:" + row["product_id"]),
                 "sku": row["sku"],
                 "pack_size_g": int(float(row["net_weight_g"])),
-                "image_url": PRODUCT_IMAGES[index % len(PRODUCT_IMAGES)],
+                "image_url": image,
                 "is_active": row.get("is_active", "true").lower() == "true",
             }
         )
     session.flush()
     if variant_records:
         session.execute(ProductVariant.__table__.insert(), variant_records)
+    if variant_refreshes:
+        session.execute(update(ProductVariant), variant_refreshes)
     if prices:
         session.execute(PriceListItem.__table__.insert(), prices)
     return variants

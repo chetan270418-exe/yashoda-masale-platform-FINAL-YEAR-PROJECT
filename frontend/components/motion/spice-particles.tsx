@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { buildParticles } from "@/lib/motion/progress.mjs";
+import { adaptiveParticleCount, buildParticles } from "@/lib/motion/progress.mjs";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 
 type SpiceParticlesProps = {
@@ -42,7 +42,14 @@ export function SpiceParticles({
     const context = canvas.getContext("2d");
     if (!context) return;
 
-    const particles = buildParticles(count, seed);
+    const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency ?? 8 : 8;
+    const targetCount = adaptiveParticleCount(
+      count,
+      window.innerWidth,
+      reduced,
+      cores <= 4,
+    );
+    const particles = buildParticles(targetCount, seed);
     let width = 0;
     let height = 0;
     let frame = 0;
@@ -51,7 +58,8 @@ export function SpiceParticles({
     let running = true;
 
     const resize = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const ratioCap = window.innerWidth < 760 ? 1.5 : 2;
+      const ratio = Math.min(window.devicePixelRatio || 1, ratioCap);
       const rect = canvas.getBoundingClientRect();
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);

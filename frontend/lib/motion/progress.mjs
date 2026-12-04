@@ -147,3 +147,107 @@ export function buildParticles(count, seed, options = {}) {
   }
   return particles;
 }
+
+/**
+ * Playback time of a scroll-scrubbed video for a given scroll progress.
+ * Stops a hair before the end so the last frame stays on screen instead of
+ * the element resetting to the poster.
+ */
+export function videoTimeFromProgress(progress, duration) {
+  if (typeof duration !== "number" || !Number.isFinite(duration) || duration <= 0) return 0;
+  return clamp01(progress) * Math.max(0, duration - 0.05);
+}
+
+/**
+ * Compute an inverted FLIP transform from `sourceRect` onto `targetRect`.
+ * Returns `null` when either rect is missing or has zero/non-finite dimensions.
+ */
+export function computeFlipTransform(sourceRect, targetRect) {
+  if (!sourceRect || !targetRect) return null;
+  const sw = sourceRect.width;
+  const sh = sourceRect.height;
+  const tw = targetRect.width;
+  const th = targetRect.height;
+  if (
+    !Number.isFinite(sw) || !Number.isFinite(sh) ||
+    !Number.isFinite(tw) || !Number.isFinite(th) ||
+    sw <= 0 || sh <= 0 || tw <= 0 || th <= 0 ||
+    !Number.isFinite(sourceRect.left) || !Number.isFinite(sourceRect.top) ||
+    !Number.isFinite(targetRect.left) || !Number.isFinite(targetRect.top)
+  ) {
+    return null;
+  }
+  const dx = (sourceRect.left + sw / 2) - (targetRect.left + tw / 2);
+  const dy = (sourceRect.top + sh / 2) - (targetRect.top + th / 2);
+  const scaleX = Math.min(20, Math.max(0.05, sw / tw));
+  const scaleY = Math.min(20, Math.max(0.05, sh / th));
+  return { dx, dy, scaleX, scaleY };
+}
+
+/**
+ * Map a paragraph's vertical position in the viewport onto a 0..1 reading progress.
+ */
+export function scrollHighlightProgress(rectTop, rectHeight, viewportHeight) {
+  if (
+    typeof rectTop !== "number" || !Number.isFinite(rectTop) ||
+    typeof viewportHeight !== "number" || !Number.isFinite(viewportHeight) || viewportHeight <= 0
+  ) {
+    return 1;
+  }
+  const safeHeight = typeof rectHeight === "number" && Number.isFinite(rectHeight) && rectHeight > 0 ? rectHeight : 0;
+  const span = Math.max(safeHeight, viewportHeight * 0.45);
+  return clamp01((viewportHeight * 0.85 - rectTop) / span);
+}
+
+/**
+ * Opacity of word `wordIndex` out of `totalWords` for a 0..1 scroll progress.
+ */
+export function wordHighlightOpacity(wordIndex, totalWords, progress, minOpacity = 0.34) {
+  if (!Number.isFinite(totalWords) || totalWords <= 0) return 1;
+  const safeMin = clamp01(minOpacity);
+  const index = Math.max(0, Math.min(totalWords - 1, Math.floor(wordIndex)));
+  const start = (index / totalWords) * 0.82;
+  const end = Math.min(1, start + 0.18);
+  const local = segmentProgress(progress, start, end);
+  return lerp(safeMin, 1, smoothstep(local));
+}
+
+/**
+ * Number of words to display for a typed-in AI reply at `elapsedMs`.
+ */
+export function typedWordCount(elapsedMs, totalWords, maxDurationMs = 2200, wordIntervalMs = 34) {
+  if (!Number.isFinite(totalWords) || totalWords <= 0) return 0;
+  const total = Math.floor(totalWords);
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 1;
+  const maxMs = Number.isFinite(maxDurationMs) && maxDurationMs > 0 ? maxDurationMs : 2200;
+  const baseMs = Number.isFinite(wordIntervalMs) && wordIntervalMs > 0 ? wordIntervalMs : 34;
+  const step = Math.min(baseMs, maxMs / total);
+  return Math.min(total, Math.max(1, Math.floor(elapsedMs / step) + 1));
+}
+
+/**
+ * Scale canvas particle counts by viewport width and device power so phones
+ * stay smooth while desktop hero sections stay lush.
+ */
+export function adaptiveParticleCount(
+  requestedCount,
+  viewportWidth,
+  reducedMotion = false,
+  lowPower = false,
+) {
+  if (reducedMotion || !Number.isFinite(requestedCount) || requestedCount <= 0) return 0;
+  const base = Math.floor(requestedCount);
+  if (!Number.isFinite(viewportWidth) || viewportWidth <= 0) return Math.min(base, 12);
+  if (viewportWidth < 640) return Math.min(base, 10);
+  if (viewportWidth < 1024) return Math.min(base, 16);
+  if (lowPower) return Math.min(base, 18);
+  return base;
+}
+
+/**
+ * Horizontal travel distance (in px) for the pinned gallery shelf.
+ */
+export function horizontalRailDistance(railScrollWidth, stageWidth) {
+  if (!Number.isFinite(railScrollWidth) || !Number.isFinite(stageWidth)) return 0;
+  return Math.max(0, railScrollWidth - stageWidth);
+}

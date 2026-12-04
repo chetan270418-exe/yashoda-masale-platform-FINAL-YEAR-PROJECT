@@ -14,6 +14,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -57,6 +58,14 @@ class Order(Base):
     currency: Mapped[str] = mapped_column(
         String(3), default="INR", server_default="INR", nullable=False
     )
+    recipient_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    shipping_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    shipping_address_line1: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    shipping_address_line2: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    shipping_city: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    shipping_state: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    shipping_postal_code: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    payment_method_preference: Mapped[str | None] = mapped_column(String(30), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -80,6 +89,11 @@ class Order(Base):
             "status IN ('pending', 'reserved', 'packed', 'dispatched', "
             "'delivered', 'cancelled', 'returned')",
             name="ck_orders_status",
+        ),
+        CheckConstraint(
+            "payment_method_preference IS NULL OR "
+            "payment_method_preference IN ('razorpay_online', 'pay_on_delivery')",
+            name="ck_orders_payment_method_pref",
         ),
         CheckConstraint("total_amount >= 0", name="ck_orders_total_amount_nonnegative"),
         UniqueConstraint("customer_id", "idempotency_key", name="uq_order_customer_idempotency"),
@@ -161,6 +175,8 @@ class Invoice(Base):
     )
     payment_method: Mapped[str | None] = mapped_column(String(50), nullable=True)
     payment_reference: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    razorpay_order_id: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    razorpay_payment_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notes: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -260,3 +276,35 @@ class ShipmentEvent(Base):
 
     def __repr__(self) -> str:
         return f"<ShipmentEvent {self.id} shipment={self.shipment_id} type={self.event_type}>"
+
+
+class UserAddress(Base):
+    """Saved delivery address remembered per customer account for faster checkout."""
+
+    __tablename__ = "user_addresses"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    recipient_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    address_line1: Mapped[str] = mapped_column(String(200), nullable=False)
+    address_line2: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    city: Mapped[str] = mapped_column(String(100), nullable=False)
+    state: Mapped[str] = mapped_column(String(100), nullable=False)
+    postal_code: Mapped[str] = mapped_column(String(12), nullable=False)
+    is_default: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    user: Mapped[User] = relationship("User")
+
+    def __repr__(self) -> str:
+        return f"<UserAddress {self.id} user={self.user_id} city={self.city}>"

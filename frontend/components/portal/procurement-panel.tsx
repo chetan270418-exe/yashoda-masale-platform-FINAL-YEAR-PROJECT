@@ -6,6 +6,7 @@ import { apiRequest, formatINR, prettyDate } from "@/lib/api";
 import { buildMaterialReceiptPayload } from "@/lib/procurement-utils.mjs";
 import type { MaterialReceiptDraft } from "@/lib/procurement-utils.mjs";
 import { EmptyState, ErrorState, LoadingState } from "@/components/api-feedback";
+import type { LoadingVariant } from "@/components/api-feedback";
 import { useApi } from "@/components/portal/use-api";
 
 type Supplier = {
@@ -70,6 +71,8 @@ function ApiList<T>({
   data,
   emptyTitle,
   emptyDetail,
+  emptyAction,
+  loadingVariant = "table",
   children,
 }: {
   loading: boolean;
@@ -77,11 +80,13 @@ function ApiList<T>({
   data: T[] | null;
   emptyTitle: string;
   emptyDetail: string;
+  emptyAction?: React.ReactNode;
+  loadingVariant?: LoadingVariant;
   children: (items: T[]) => React.ReactNode;
 }) {
-  if (loading) return <LoadingState/>;
+  if (loading) return <LoadingState variant={loadingVariant}/>;
   if (error) return <ErrorState message={error}/>;
-  if (!data || data.length === 0) return <EmptyState title={emptyTitle} detail={emptyDetail}/>;
+  if (!data || data.length === 0) return <EmptyState title={emptyTitle} detail={emptyDetail} action={emptyAction}/>;
   return <>{children(data)}</>;
 }
 
@@ -197,7 +202,7 @@ export function ProcurementPanel() {
           <div className="field field-wide"><label htmlFor="supplier-address">Address (optional)</label><input id="supplier-address" maxLength={500} value={supplierAddress} onChange={event => setSupplierAddress(event.target.value)}/></div>
           <div className="field-wide"><button className="button button-dark" disabled={busy}>{busy ? "Saving…" : "Save supplier"}</button></div>
         </form>
-        <div className="resource-list"><h3>Active suppliers</h3><ApiList loading={suppliers.loading} error={suppliers.error} data={suppliers.data} emptyTitle="No active suppliers." emptyDetail="Register a supplier to record incoming materials.">{items => <ResourceTable headers={["Code","Supplier","Contact"]}>{items.map(item => <tr key={item.id}><td><strong>{item.code}</strong></td><td>{item.name}</td><td>{item.contact_email || item.phone || "—"}</td></tr>)}</ResourceTable>}</ApiList></div>
+        <div className="resource-list"><h3>Active suppliers</h3><ApiList loading={suppliers.loading} error={suppliers.error} data={suppliers.data} emptyTitle="No active suppliers." emptyDetail="Register a supplier to record incoming materials." emptyAction={<button type="button" className="button button-outline button-small" onClick={() => document.getElementById("supplier-code")?.focus()}>Focus supplier form</button>}>{items => <ResourceTable headers={["Code","Supplier","Contact"]}>{items.map(item => <tr key={item.id}><td><strong>{item.code}</strong></td><td>{item.name}</td><td>{item.contact_email || item.phone || "—"}</td></tr>)}</ResourceTable>}</ApiList></div>
       </section>
 
       <section className="panel">
@@ -208,7 +213,7 @@ export function ProcurementPanel() {
           <div className="field"><label htmlFor="material-unit">Unit</label><input id="material-unit" required maxLength={30} value={materialUnit} onChange={event => setMaterialUnit(event.target.value)}/></div>
           <div className="field-wide"><button className="button button-dark" disabled={busy}>{busy ? "Saving…" : "Save material"}</button></div>
         </form>
-        <div className="resource-list"><h3>Active raw materials</h3><ApiList loading={materials.loading} error={materials.error} data={materials.data} emptyTitle="No active raw materials." emptyDetail="Register a material before recording its receipt.">{items => <ResourceTable headers={["Code","Material","Unit"]}>{items.map(item => <tr key={item.id}><td><strong>{item.code}</strong></td><td>{item.name}</td><td>{item.unit}</td></tr>)}</ResourceTable>}</ApiList></div>
+        <div className="resource-list"><h3>Active raw materials</h3><ApiList loading={materials.loading} error={materials.error} data={materials.data} emptyTitle="No active raw materials." emptyDetail="Register a material before recording its receipt." emptyAction={<button type="button" className="button button-outline button-small" onClick={() => document.getElementById("material-code")?.focus()}>Focus material form</button>}>{items => <ResourceTable headers={["Code","Material","Unit"]}>{items.map(item => <tr key={item.id}><td><strong>{item.code}</strong></td><td>{item.name}</td><td>{item.unit}</td></tr>)}</ResourceTable>}</ApiList></div>
       </section>
     </div>
 
@@ -233,12 +238,12 @@ export function ProcurementPanel() {
 
     <section className="panel panel-table">
       <div className="panel-heading"><div><span className="eyebrow">Received stock records</span><h2>Material lots</h2><p>Lot quantities and costs reflect backend records. No balance is inferred in this screen.</p></div><button className="button button-outline button-small" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={14}/> Refresh</button></div>
-      <ApiList loading={lots.loading} error={lots.error} data={lots.data} emptyTitle="No received lots." emptyDetail="Recorded receipt lines appear here as material lots.">{items => <ResourceTable headers={["Lot","Supplier","Material","Quantity","Unit cost","Received","Expiry"]}>{items.map(item => { const material = materialById.get(item.raw_material_id); return <tr key={item.id}><td><strong>{item.lot_code}</strong></td><td>{supplierNames.get(item.supplier_id) || "Supplier record"}</td><td>{material ? `${material.name} · ${material.unit}` : item.raw_material_id}</td><td>{item.quantity}{material ? ` ${material.unit}` : ""}</td><td>{formatINR(item.unit_cost)}</td><td>{prettyDate(item.received_on)}</td><td>{prettyDate(item.expiry_date)}</td></tr>; })}</ResourceTable>}</ApiList>
+      <ApiList loading={lots.loading} error={lots.error} data={lots.data} emptyTitle="No received lots." emptyDetail="Recorded receipt lines appear here as material lots." emptyAction={<button type="button" className="button button-outline button-small" onClick={() => document.getElementById("receipt-supplier")?.focus()}>Record a goods receipt</button>}>{items => <ResourceTable headers={["Lot","Supplier","Material","Quantity","Unit cost","Received","Expiry"]}>{items.map(item => { const material = materialById.get(item.raw_material_id); return <tr key={item.id}><td><strong>{item.lot_code}</strong></td><td>{supplierNames.get(item.supplier_id) || "Supplier record"}</td><td>{material ? `${material.name} · ${material.unit}` : item.raw_material_id}</td><td>{item.quantity}{material ? ` ${material.unit}` : ""}</td><td>{formatINR(item.unit_cost)}</td><td>{prettyDate(item.received_on)}</td><td>{prettyDate(item.expiry_date)}</td></tr>; })}</ResourceTable>}</ApiList>
     </section>
 
     <section className="panel panel-table">
       <div className="panel-heading"><div><span className="eyebrow">Goods received notes</span><h2>Recent receipts</h2><p>Newest 50 receipt records returned by the procurement service.</p></div></div>
-      <ApiList loading={receipts.loading} error={receipts.error} data={receipts.data} emptyTitle="No material receipts." emptyDetail="A recorded goods receipt will appear here with its lot lines.">{items => <ResourceTable headers={["Receipt","Supplier","Received","Lines","Lot codes"]}>{items.map(item => <tr key={item.id}><td><strong>{item.receipt_no}</strong></td><td>{item.supplier_name || item.supplier_id}</td><td>{prettyDate(item.received_on)}</td><td>{item.lines.length}</td><td>{item.lines.map(line => line.lot_code || line.material_lot_id).join(", ")}</td></tr>)}</ResourceTable>}</ApiList>
+      <ApiList loading={receipts.loading} error={receipts.error} data={receipts.data} emptyTitle="No material receipts." emptyDetail="A recorded goods receipt will appear here with its lot lines." emptyAction={<button type="button" className="button button-outline button-small" onClick={() => document.getElementById("receipt-supplier")?.focus()}>Record a goods receipt</button>}>{items => <ResourceTable headers={["Receipt","Supplier","Received","Lines","Lot codes"]}>{items.map(item => <tr key={item.id}><td><strong>{item.receipt_no}</strong></td><td>{item.supplier_name || item.supplier_id}</td><td>{prettyDate(item.received_on)}</td><td>{item.lines.length}</td><td>{item.lines.map(line => line.lot_code || line.material_lot_id).join(", ")}</td></tr>)}</ResourceTable>}</ApiList>
     </section>
   </div>;
 }

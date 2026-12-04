@@ -66,6 +66,7 @@ def calculate_metrics(
     sum_abs_err = Decimal("0")
     sum_sq_err = Decimal("0")
     sum_ape = Decimal("0")
+    sum_actuals = Decimal("0")
     non_zero_actuals = 0
 
     for act, pred in zip(actuals, predictions, strict=True):
@@ -73,6 +74,7 @@ def calculate_metrics(
         abs_err = abs(err)
         sum_abs_err += abs_err
         sum_sq_err += err * err
+        sum_actuals += act
         if act > Decimal("0"):
             non_zero_actuals += 1
             sum_ape += (abs_err / act) * Decimal("100")
@@ -82,12 +84,17 @@ def calculate_metrics(
     mape = (
         (sum_ape / Decimal(str(non_zero_actuals))).quantize(EPSILON) if non_zero_actuals else None
     )
+    wape = (
+        ((sum_abs_err / sum_actuals) * Decimal("100")).quantize(EPSILON)
+        if sum_actuals > 0
+        else None
+    )
 
     mase: Decimal | None = None
     if seasonal_naive_train_mae is not None and seasonal_naive_train_mae > Decimal("0"):
         mase = (mae / seasonal_naive_train_mae).quantize(EPSILON)
 
-    return {"mae": mae, "rmse": rmse, "mape": mape, "mase": mase}
+    return {"mae": mae, "rmse": rmse, "mape": mape, "wape": wape, "mase": mase}
 
 
 def history_mean(history: list[MonthlyDemandRecord]) -> Decimal:
@@ -257,6 +264,7 @@ class ForecastingPipeline:
                     mae=m["mae"],
                     rmse=m["rmse"],
                     mape=m["mape"],
+                    wape=m["wape"],
                     mase=m["mase"],
                     test_period=test_period,
                     notes=f"Chronological evaluation across {len(self.test)} test months.",

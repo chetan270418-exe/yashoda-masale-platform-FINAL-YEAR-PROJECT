@@ -30,11 +30,17 @@ from app.orders.schemas import (
     OrderReturnDecisionResponse,
     OrderReturnRequest,
     PaymentRecordRequest,
+    RazorpayOrderCreateResponse,
+    RazorpaySimulateRequest,
+    RazorpaySimulateResponse,
+    RazorpayVerifyRequest,
     ShipmentCreate,
     ShipmentEventCreate,
     ShipmentEventRead,
     ShipmentRead,
     ShipmentStatusUpdateRequest,
+    ShippingAddressInput,
+    UserAddressRead,
 )
 
 router = APIRouter(prefix="/api/v1/orders", tags=["orders"])
@@ -113,6 +119,35 @@ def list_orders(
         offset=offset,
     )
     return [OrderRead.model_validate(o) for o in orders]
+
+
+@router.get(
+    "/shipping-address",
+    response_model=UserAddressRead | None,
+    summary="Get the authenticated user's remembered default delivery address",
+)
+def get_my_shipping_address(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> UserAddressRead | None:
+    """Return the signed-in user's default checkout address, or null if none is saved."""
+    address = service.get_saved_shipping_address(db, current_user.id)
+    return UserAddressRead.model_validate(address) if address else None
+
+
+@router.put(
+    "/shipping-address",
+    response_model=UserAddressRead,
+    summary="Save or update the authenticated user's default delivery address",
+)
+def put_my_shipping_address(
+    payload: ShippingAddressInput,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> UserAddressRead:
+    """Save or update the signed-in user's default checkout delivery address."""
+    address = service.upsert_saved_shipping_address(db, current_user.id, payload, commit=True)
+    return UserAddressRead.model_validate(address)
 
 
 @router.get(
@@ -496,6 +531,87 @@ def pay_invoice(
         actor_id=current_user.id,
     )
     return InvoiceRead.model_validate(updated_invoice)
+
+
+@router.post(
+    "/{order_id}/payments/razorpay/create-order",
+    response_model=RazorpayOrderCreateResponse,
+    summary="Initialize Razorpay Hosted Checkout or Simulator session for an order",
+)
+def create_razorpay_order(
+    order_id: uuid.UUID,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> RazorpayOrderCreateResponse:
+    """Create a Razorpay order (live API when configured, offline simulator otherwise)."""
+    order = service.get_order_by_id(db, order_id)
+    if not order:
+        raise AppError("ORDER_NOT_FOUND", f"Order '{order_id}' was not found.", 404)
+    user_role = current_user.role.name if current_user.role else ""
+    if user_role not in STAFF_ROLES and order.customer_id != current_user.id:
+        raise AppError("FORBIDDEN", "You do not have permission to pay for this order.", 403)
+
+    session_data = service.create_razorpay_checkout_order(db, order_id=order_id, actor=current_user)
+    return RazorpayOrderCreateResponse(**session_data)
+
+
+@router.post(
+    "/{order_id}/payments/razorpay/simulate",
+    response_model=RazorpaySimulateResponse,
+    summary="Simulate Card, UPI, Netbanking or failure in offline local Razorpay mode",
+)
+def simulate_razorpay(
+    order_id: uuid.UUID,
+    payload: RazorpaySimulateRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> RazorpaySimulateResponse:
+    """Simulate Razorpay authorization offline (zero card data stored; D-009)."""
+    order = service.get_order_by_id(db, order_id)
+    if not order:
+        raise AppError("ORDER_NOT_FOUND", f"Order '{order_id}' was not found.", 404)
+    user_role = current_user.role.name if current_user.role else ""
+    if user_role not in STAFF_ROLES and order.customer_id != current_user.id:
+        raise AppError("FORBIDDEN", "You do not have permission to pay for this order.", 403)
+
+    sim = service.simulate_razorpay_payment(
+        db,
+        order_id=order_id,
+        channel=payload.channel,
+        outcome=payload.outcome,
+    )
+    return RazorpaySimulateResponse(**sim)
+
+
+@router.post(
+    "/{order_id}/payments/razorpay/verify",
+    response_model=InvoiceRead,
+    summary="Verify Razorpay HMAC-SHA256 payment signature and mark invoice paid",
+)
+def verify_razorpay_payment(
+    order_id: uuid.UUID,
+    payload: RazorpayVerifyRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> InvoiceRead:
+    """Verify Razorpay payment signature and atomically settle invoice (B12, D-009)."""
+    order = service.get_order_by_id(db, order_id)
+    if not order:
+        raise AppError("ORDER_NOT_FOUND", f"Order '{order_id}' was not found.", 404)
+    user_role = current_user.role.name if current_user.role else ""
+    if user_role not in STAFF_ROLES and order.customer_id != current_user.id:
+        raise AppError("FORBIDDEN", "You do not have permission to pay for this order.", 403)
+
+    invoice = service.verify_razorpay_payment(
+        db,
+        order_id=order_id,
+        razorpay_order_id=payload.razorpay_order_id,
+        razorpay_payment_id=payload.razorpay_payment_id,
+        razorpay_signature=payload.razorpay_signature,
+        channel=payload.channel,
+        actor_id=current_user.id,
+    )
+    return InvoiceRead.model_validate(invoice)
 
 
 # -----------------------------------------------------------------------------
