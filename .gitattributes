@@ -1,0 +1,3 @@
+# Windows batch files must keep CRLF line endings on every OS (a test checks this).
+*.bat text eol=crlf
+*.cmd text eol=crlf

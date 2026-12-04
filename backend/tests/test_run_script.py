@@ -58,3 +58,11 @@ def test_run_app_bat_cli_help_and_unknown_command():
     )
     assert bad_proc.returncode != 0
     assert "Unknown command" in bad_proc.stdout
+
+
+def test_gitattributes_enforces_crlf_for_batch_files():
+    gitattributes = REPO_ROOT / ".gitattributes"
+    assert gitattributes.is_file(), ".gitattributes must keep batch CRLF across OSes."
+    lines = [line.strip() for line in gitattributes.read_text(encoding="utf-8").splitlines()]
+    assert "*.bat text eol=crlf" in lines
+    assert "*.cmd text eol=crlf" in lines
